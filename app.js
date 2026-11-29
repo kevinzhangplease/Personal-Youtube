@@ -114,7 +114,7 @@ function render() {
   }
   if (!cfg.channels.length && !cfg.favourites.length) {
     msg.hidden = false;
-    msg.replaceChildren(h('div', {}, cfg.hasPin ? 'No channels yet.' : 'Welcome!'), h('div', { class: 'muted' }, 'Tap 🔒 (top right) to ' + (cfg.hasPin ? 'add some.' : 'set a parent PIN and add channels.')));
+    msg.replaceChildren(h('div', {}, 'No channels yet.'), h('div', { class: 'muted' }, 'Tap 🔒 (top right) to ' + 'add some.'));
     return;
   }
   const blocked = new Set(mem.blocked);
@@ -174,6 +174,7 @@ $('btnHide').addEventListener('click', () => { mem.hideWatched = !mem.hideWatche
 /* ---------- time limit ---------- */
 const limitSecs = () => (cfg.dailyMinutes > 0 ? (cfg.dailyMinutes + (mem.usage.extraMins || 0)) * 60 : Infinity);
 function checkLimit() {
+  $('tuParent').hidden = !cfg.pinRequired;  // without a PIN, kids could use it to skip the limit
   if (mem.usage.date !== today()) mem.usage = { date: today(), secs: 0, extraMins: 0 };
   const over = mem.usage.secs >= limitSecs();
   $('timeup').hidden = !over;
@@ -312,6 +313,7 @@ window.addEventListener('pagehide', () => saveProgress(true));
 /* ---------- PIN ---------- */
 let pinThen = null, pinMode = 'verify';
 function askPin(then) {
+  if (!cfg.pinRequired) { if (!pin) { pin = '-'; armIdle(); render(); } return then(); }  // PIN switched off
   if (pin) return then();
   pinThen = then; pinMode = cfg.hasPin ? 'verify' : 'setup';
   $('pinTitle').textContent = pinMode === 'setup' ? 'Create a parent PIN' : 'Parent PIN';
@@ -363,6 +365,7 @@ function toggleFav(f) {
 function openManage() {
   $('parent').hidden = false; $('addResult').replaceChildren(); $('addQ').value = '';
   $('limit').value = cfg.dailyMinutes || 0;
+  $('pinSection').hidden = !cfg.pinRequired;
   renderManage();
 }
 function renderManage() {

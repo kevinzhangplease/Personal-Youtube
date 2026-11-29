@@ -3,6 +3,8 @@
 const crypto = require('crypto');
 const { readConfig, writeConfig } = require('./_store');
 
+// Parent PIN is switched off for now. Set the REQUIRE_PIN=1 environment variable to turn it back on.
+const PIN_REQUIRED = process.env.REQUIRE_PIN === '1';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const str = (v, n) => String(v == null ? '' : v).slice(0, n);
 const CH_ID = /^UC[\w-]{22}$/;
@@ -25,7 +27,7 @@ const validPin = (p) => /^\d{4,8}$/.test(String(p || ''));
 
 function publicView(cfg) {
   const { pin, ...rest } = cfg;
-  return { ...rest, hasPin: !!pin };
+  return { ...rest, hasPin: !!pin, pinRequired: PIN_REQUIRED };
 }
 
 // Accept only the shapes we expect, trimmed to sane sizes.
@@ -90,12 +92,12 @@ module.exports = async (req, res) => {
 
     if (req.method === 'PUT') {
       const pin = req.headers['x-pin'];
-      if (!pinOk(cfg, pin)) {
+      if (PIN_REQUIRED && !pinOk(cfg, pin)) {
         await sleep(1000);
         return res.status(401).json({ error: 'Wrong PIN.' });
       }
       const next = clean(body, cfg);
-      if (body.newPin) {
+      if (PIN_REQUIRED && body.newPin) {
         if (!validPin(body.newPin)) return res.status(400).json({ error: 'PIN must be 4 to 8 digits.' });
         next.pin = makePin(body.newPin);
       }
