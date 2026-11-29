@@ -117,3 +117,18 @@ input:focus,select:focus{outline:none;border-color:var(--accent)}
 #parent{z-index:70}
 #pinDlg{z-index:80}
 #parent{background:var(--bg)}
+
+/* channels */
+.toolbar,.chhead{grid-column:1/-1;display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}
+.sortbar{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.chhead{gap:1.2rem;margin-top:.2rem}
+.chhead img{width:4.5rem;height:4.5rem;border-radius:50%;object-fit:cover}
+.chhead h2{margin:0;font-size:1.8rem}
+.chcard{display:flex;flex-direction:column;align-items:center;gap:.4rem;background:var(--panel);border:0;border-radius:18px;padding:1.4rem 1rem;text-align:center}
+.chcard:hover,.chcard:focus-visible{background:var(--panel2)}
+.chcard img,.noavatar{width:6.5rem;height:6.5rem;border-radius:50%;object-fit:cover;background:var(--panel2)}
+.chname{font-weight:700;font-size:1.15rem;margin-top:.3rem}
+.chcat{background:var(--panel2);border-radius:999px;padding:.15rem .8rem;font-size:.85rem}
+.chcard:hover .chcat{background:var(--bg)}
+.small{font-size:.9rem}
+p.wide{grid-column:1/-1}

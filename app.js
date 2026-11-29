@@ -44,7 +44,10 @@ let cfg = { categories: [], channels: [], favourites: [], dailyMinutes: 0, hasPi
 let feeds = {};          // channelId -> [{id,title,published}]
 let loadFailed = false;
 let tab = 'all';         // 'all' | 'fav' | category id | 'other'
-let chanFilter = '';     // channel id
+let openChan = '';       // channel id whose page is open (Channels tab)
+let chanSort = 'new';    // 'new' | 'views' (inside a channel)
+let chSort = 'name';     // 'name' | 'cat' | 'latest' (channel list)
+let popular = {};        // channelId -> most-viewed videos (loaded on demand)
 let shown = 48;
 let pin = '';            // set while parent mode is unlocked
 let idleTimer = 0;
@@ -62,7 +65,7 @@ async function loadAll() {
   render();
   try {
     cfg = await api('/api/config');
-    if (!cfg.categories.find((c) => c.id === tab) && !['all', 'fav', 'other'].includes(tab)) tab = 'all';
+    if (!cfg.categories.find((c) => c.id === tab) && !['all', 'fav', 'other', 'channels'].includes(tab)) tab = 'all';
     await loadFeeds();
   } catch (e) { loadFailed = true; }
   render();
@@ -93,9 +96,8 @@ function currentItems() {
     return cfg.favourites.slice().reverse().map((f) => ({ id: f.videoId, title: f.title, chTitle: f.channelTitle, fav: true }));
   }
   let chs = channelsForTab();
-  if (chanFilter) chs = chs.filter((c) => c.id === chanFilter);
   const items = [];
-  for (const c of chs) for (const v of feeds[c.id] || []) items.push({ id: v.id, title: v.title, published: v.published, ch: chById[c.id] });
+  for (const c of chs) for (const v of feeds[c.id] || []) items.push({ id: v.id, title: v.title, published: v.published, views: v.views, ch: chById[c.id] });
   items.sort((a, b) => new Date(b.published) - new Date(a.published));
   return items;
 }
@@ -117,6 +119,7 @@ function render() {
     msg.replaceChildren(h('div', {}, 'No channels yet.'), h('div', { class: 'muted' }, 'Tap 🔒 (top right) to ' + 'add some.'));
     return;
   }
+  if (tab === 'channels') { openChan && cfg.channels.some((c) => c.id === openChan) ? renderChannelPage(grid) : (openChan = '', renderChannelList(grid)); return; }
   const blocked = new Set(mem.blocked);
   let items = currentItems().filter((v) => !blocked.has(v.id));
   if (mem.hideWatched) items = items.filter((v) => !(mem.watched[v.id] && mem.watched[v.id].done));
@@ -131,7 +134,7 @@ function render() {
   grid.append(frag);
 }
 
-function card(v) {
+function card(v, opts = {}) {
   const w = mem.watched[v.id];
   const img = h('img', { src: thumbUrl(v.id), alt: '', loading: 'lazy' });
   img.addEventListener('load', () => { if (img.naturalWidth <= 120) img.src = thumbFallback(v.id); }); // YouTube's tiny placeholder
@@ -141,9 +144,10 @@ function card(v) {
     w && !w.done && w.d ? h('div', { class: 'prog' }, h('i', { style: 'width:' + Math.min(100, (w.t / w.d) * 100) + '%' })) : null);
   const play = h('button', { class: 'play', onclick: () => openPlayer(v) }, thumb, h('div', { class: 'vtitle', text: v.title }));
   const meta = h('div', { class: 'vmeta' },
-    v.ch && v.ch.avatar ? h('img', { src: v.ch.avatar, alt: '', loading: 'lazy' }) : null,
-    v.ch ? h('button', { title: 'Show only this channel', onclick: () => { chanFilter = v.ch.id; shown = 48; render(); } }, v.ch.title) : h('span', { text: v.chTitle || '' }),
-    v.published ? h('span', { text: '· ' + ago(v.published) }) : null);
+    !opts.inChannel && v.ch && v.ch.avatar ? h('img', { src: v.ch.avatar, alt: '', loading: 'lazy' }) : null,
+    opts.inChannel ? null : v.ch ? h('button', { title: 'Open this channel', onclick: () => openChannel(v.ch.id) }, v.ch.title) : h('span', { text: v.chTitle || '' }),
+    v.published ? h('span', { text: (opts.inChannel ? '' : '· ') + ago(v.published) }) : null,
+    opts.inChannel && v.views != null ? h('span', { text: '· ' + fmtViews(v.views) }) : null);
   const kids = [play, meta];
   if (pin) {
     const isFav = cfg.favourites.some((f) => f.videoId === v.id);
@@ -156,17 +160,64 @@ function card(v) {
   return h('div', { class: 'card-v' + (w && w.done ? ' done' : '') }, ...kids);
 }
 
+const fmtViews = (n) => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M views' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1).replace(/\.0$/, '') + 'K views' : n + (n === 1 ? ' view' : ' views');
+const catName = (c) => (cfg.categories.find((k) => k.id === c.categoryId) || {}).name || '';
+const latestOf = (c) => (feeds[c.id] && feeds[c.id][0] ? new Date(feeds[c.id][0].published).getTime() : 0);
+function openChannel(id) { tab = 'channels'; openChan = id; chanSort = 'new'; shown = 48; render(); window.scrollTo(0, 0); }
+function sortBar(label, options, current, set) {
+  return h('div', { class: 'sortbar' }, h('span', { class: 'muted' }, label),
+    ...options.map(([k, l]) => h('button', { class: 'pill', 'aria-pressed': String(current === k), onclick: () => set(k) }, l)));
+}
+
+function renderChannelList(grid) {
+  const catIdx = (c) => { const i = cfg.categories.findIndex((k) => k.id === c.categoryId); return i < 0 ? 999 : i; };
+  const list = cfg.channels.slice().sort((a, b) =>
+    chSort === 'latest' ? latestOf(b) - latestOf(a) || a.title.localeCompare(b.title)
+    : chSort === 'cat' ? catIdx(a) - catIdx(b) || a.title.localeCompare(b.title)
+    : a.title.localeCompare(b.title));
+  grid.append(h('div', { class: 'toolbar' }, sortBar('Sort by', [['name', 'A–Z'], ['cat', 'Category'], ['latest', 'Latest upload']], chSort, (k) => { chSort = k; render(); })));
+  for (const c of list) {
+    const last = latestOf(c);
+    grid.append(h('button', { class: 'chcard', onclick: () => openChannel(c.id) },
+      c.avatar ? h('img', { src: c.avatar, alt: '', loading: 'lazy' }) : h('div', { class: 'noavatar' }),
+      h('div', { class: 'chname', text: c.title }),
+      catName(c) ? h('div', { class: 'chcat', text: catName(c) }) : null,
+      h('div', { class: 'muted small', text: last ? 'Latest: ' + ago(new Date(last).toISOString()) : 'No videos yet' })));
+  }
+}
+
+function renderChannelPage(grid) {
+  const c = cfg.channels.find((x) => x.id === openChan);
+  grid.append(h('div', { class: 'chhead' },
+    h('button', { class: 'pill', onclick: () => { openChan = ''; render(); window.scrollTo(0, 0); } }, '← All channels'),
+    c.avatar ? h('img', { src: c.avatar, alt: '' }) : null,
+    h('div', {}, h('h2', { text: c.title }), catName(c) ? h('div', { class: 'muted', text: catName(c) }) : null)));
+  grid.append(h('div', { class: 'toolbar' }, sortBar('Sort by', [['new', 'Newest'], ['views', 'Most viewed']], chanSort, (k) => { chanSort = k; render(); }),
+    h('span', { class: 'muted small', text: chanSort === 'views' ? "This channel's most-watched videos of all time" : 'Latest videos' })));
+  let vids;
+  if (chanSort === 'views') {
+    if (!popular[c.id]) {
+      grid.append(h('p', { class: 'muted wide', text: 'Loading…' }));
+      const id = c.id;
+      api('/api/feed?sort=popular&ids=' + id).then((j) => { popular[id] = j.feeds[id] || []; }).catch(() => { popular[id] = []; }).then(() => { if (openChan === id && chanSort === 'views') render(); });
+      return;
+    }
+    vids = popular[c.id].slice().sort((a, b) => b.views - a.views);
+  } else vids = (feeds[c.id] || []).slice().sort((a, b) => new Date(b.published) - new Date(a.published));
+  const blocked = new Set(mem.blocked);
+  vids = vids.filter((v) => !blocked.has(v.id) && !(mem.hideWatched && mem.watched[v.id] && mem.watched[v.id].done));
+  if (!vids.length) { grid.append(h('p', { class: 'muted wide', text: 'No videos to show.' })); return; }
+  for (const v of vids) grid.append(card({ ...v, ch: c }, { inChannel: true }));
+}
+
 function renderTabs() {
   const t = $('tabs'); t.replaceChildren();
-  const add = (id, label) => t.append(h('button', { class: 'tab', role: 'tab', 'aria-selected': String(tab === id && !chanFilter), onclick: () => { tab = id; chanFilter = ''; shown = 48; render(); } }, label));
+  const add = (id, label) => t.append(h('button', { class: 'tab', role: 'tab', 'aria-selected': String(tab === id), onclick: () => { tab = id; openChan = ''; shown = 48; render(); } }, label));
   add('all', 'All');
   for (const c of cfg.categories) if (cfg.channels.some((x) => x.categoryId === c.id)) add(c.id, c.name);
   if (otherChannels().length && cfg.categories.length) add('other', 'Other');
   if (cfg.favourites.length) add('fav', '★ Favourites');
-  if (chanFilter) {
-    const c = cfg.channels.find((x) => x.id === chanFilter);
-    t.append(h('button', { class: 'tab chip', 'aria-selected': 'true', title: 'Show all channels again', onclick: () => { chanFilter = ''; render(); } }, c ? c.title : 'Channel', ' ✕'));
-  }
+  if (cfg.channels.length) add('channels', 'Channels');
 }
 
 $('btnHide').addEventListener('click', () => { mem.hideWatched = !mem.hideWatched; saveLocal(); render(); });

@@ -15,13 +15,15 @@ function parse(xml) {
     const id = (e.match(/<yt:videoId>([\w-]{11})<\/yt:videoId>/) || [])[1];
     const title = (e.match(/<title>([\s\S]*?)<\/title>/) || [])[1];
     const published = (e.match(/<published>([^<]+)<\/published>/) || [])[1];
-    if (id && title) out.push({ id, title: decode(title), published });
+    const views = +((e.match(/<media:statistics views="(\d+)"/) || [])[1] || 0);
+    if (id && title) out.push({ id, title: decode(title), published, views });
   }
   return out;
 }
 
-async function one(id) {
-  const url = 'https://www.youtube.com/feeds/videos.xml?playlist_id=UULF' + id.slice(2);
+async function one(id, popular) {
+  // UULF = latest regular videos; UUPV = the channel's most-viewed videos of all time
+  const url = 'https://www.youtube.com/feeds/videos.xml?playlist_id=' + (popular ? 'UUPV' : 'UULF') + id.slice(2);
   const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
   if (r.status === 404) return [];
   if (!r.ok) throw new Error('feed ' + r.status);
@@ -32,10 +34,11 @@ module.exports = async (req, res) => {
   const ids = String((req.query && (req.query.ids || req.query.id)) || '')
     .split(',').filter(Boolean).slice(0, 60);
   if (!ids.length || !ids.every((i) => CH_ID.test(i))) return res.status(400).json({ error: 'Bad channel id' });
+  const popular = (req.query && req.query.sort) === 'popular';
   const feeds = {};
   const failed = [];
   await Promise.all(ids.map(async (id) => {
-    try { feeds[id] = await one(id); } catch (e) { failed.push(id); }
+    try { feeds[id] = await one(id, popular); } catch (e) { failed.push(id); }
   }));
   res.setHeader('Cache-Control', 'public, s-maxage=1200, stale-while-revalidate=3600');
   return res.status(200).json({ feeds, failed });
