@@ -27,6 +27,13 @@ var ok=['paper','sage','sky','evening','midnight'];document.documentElement.data
   </nav>
   <div id="topright">
     <span id="clock" aria-label="Time"></span>
+    <div id="themeWrap">
+      <button id="btnTheme" class="quiet" aria-haspopup="true" aria-expanded="false" title="Appearance" aria-label="Appearance"><span class="aa">Aa</span></button>
+      <div id="themePop" class="pop" hidden>
+        <p class="pop-title">Appearance</p>
+        <div id="themeGrid" class="themes small" role="radiogroup" aria-label="Theme"></div>
+      </div>
+    </div>
     <button id="btnManage" class="quiet" hidden>Manage</button>
     <button id="btnLock" class="quiet" title="Parent area" aria-label="Parent area">🔒</button>
   </div>
@@ -121,11 +128,7 @@ var ok=['paper','sage','sky','evening','midnight'];document.documentElement.data
     </div>
 
     <div id="paneSettings" hidden>
-      <h2>Appearance</h2>
-      <p class="muted">Pick how the library looks on this device. “Automatic” is light by day and dark in the evening.</p>
-      <div id="themeGrid" class="themes" role="radiogroup" aria-label="Theme"></div>
-
-      <h2>Daily time limit</h2>
+      <h2 class="first">Daily time limit</h2>
       <div class="row2">
         <input id="limit" type="number" min="0" max="1440" step="5" style="max-width:8rem"> <span>minutes per day (0 = no limit)</span>
       </div>

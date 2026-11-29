@@ -3,6 +3,7 @@
   --bg:#F6F1E7; --surface:#FBF8F1; --ink:#2B2A27; --muted:#6A645A; --line:#E3DBCB;
   --accent:#B0502F; --accent-ink:#FFF8EE; --err:#A8412A;
   --t:200ms;
+  --gutter:clamp(20px,5vw,112px);
   --step--1:clamp(.84rem,.82rem + .1vw,.92rem);
   --step-1:clamp(1.15rem,1.08rem + .35vw,1.35rem);
   --step-2:clamp(1.4rem,1.25rem + .7vw,1.8rem);
@@ -38,7 +39,7 @@ button{cursor:pointer}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* top bar */
-#top{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:1.2rem clamp(20px,4vw,60px);max-width:1100px;margin:0 auto}
+#top{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:1.2rem var(--gutter)}
 #nav{display:flex;gap:1.8rem}
 #nav a{text-decoration:none;color:var(--muted);padding:.3rem 0;border-bottom:2px solid transparent;font-size:1.05rem}
 #nav a:hover{color:var(--ink)}
@@ -53,15 +54,17 @@ button{cursor:pointer}
 .btn:hover{filter:brightness(1.05)}
 
 /* the page */
-.book{max-width:1100px;margin:0 auto;padding:0 clamp(20px,4vw,60px) 6rem;min-height:70vh}
+.book{padding:0 var(--gutter) 6rem;min-height:70vh}
 h1,h2,h3{font-family:var(--serif);font-weight:600;line-height:1.2;margin:0}
 .hello{padding:var(--space) 0 1rem}
 .hello h1{font-size:var(--step-4)}
 .date{margin:.3rem 0 0;color:var(--muted)}
 .status{margin:.6rem 0 0;color:var(--muted)}
-.shelf{margin-top:var(--space)}
+.shelf{margin-top:var(--space);display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,36rem),1fr));column-gap:clamp(1.5rem,4vw,5rem)}
+.shelf>:not(.row){grid-column:1/-1}
 .shead{font-size:var(--step-1);color:var(--muted);font-weight:400;letter-spacing:.02em;margin-bottom:.4rem;padding-bottom:.6rem;border-bottom:1px solid var(--line)}
 .end{margin:calc(var(--space)*1.5) auto 0;color:var(--muted);text-align:center}
+.end,.empty{max-width:none}
 .end a{color:var(--accent)}
 .note{margin:1.5rem 0}
 .empty{padding:14vh 0;text-align:center}
@@ -71,7 +74,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:600;line-height:1.2;margin:0}
 .back:hover{color:var(--ink)}
 
 /* a line in the contents */
-.row{position:relative;display:flex;gap:1.6rem;align-items:flex-start;padding:1.4rem .8rem;margin:0 -.8rem;text-decoration:none;border-radius:10px;transition:background-color var(--t)}
+.row{position:relative;display:flex;gap:1.6rem;align-items:flex-start;padding:1.4rem .8rem;margin:0 -.8rem;min-width:0;text-decoration:none;border-radius:10px;transition:background-color var(--t)}
 .row::after{content:"";position:absolute;left:.8rem;right:.8rem;bottom:0;border-bottom:1px solid var(--line)}
 .row:hover,.row:focus-visible{background:var(--surface)}
 .rthumb{flex:0 0 clamp(150px,22%,260px);aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:var(--line)}
@@ -98,7 +101,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:600;line-height:1.2;margin:0}
 .seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 
 /* video page */
-.vpage{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(1.5rem,3vw,3rem);align-items:start;margin-top:.6rem}
+.vpage{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(1.5rem,3vw,3rem);align-items:start;margin-top:.6rem}
 .vstill{aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:var(--line)}
 .vstill img{width:100%;height:100%;object-fit:cover;display:block}
 .vinfo h1{font-size:var(--step-3);margin-bottom:.6rem}
@@ -147,7 +150,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:600;line-height:1.2;margin:0}
 
 /* dialogs + parent area */
 .modal{z-index:40;background:rgba(28,26,23,.5);backdrop-filter:blur(3px)}
-#parent{background:var(--bg);z-index:70;backdrop-filter:none;display:block;padding:2.5rem clamp(20px,4vw,60px) 4rem}
+#parent{background:var(--bg);z-index:70;backdrop-filter:none;display:block;padding:2.5rem var(--gutter) 4rem}
 #pinDlg{z-index:80}
 .modal.scroll{overflow-y:auto}
 .sheet{background:var(--surface);padding:2rem 2.4rem;border-radius:18px;display:flex;flex-direction:column;gap:.9rem;align-items:center;min-width:min(90vw,380px);box-shadow:0 10px 40px rgba(0,0,0,.2)}
@@ -159,7 +162,7 @@ input:focus,select:focus{outline:none;border-color:var(--accent)}
 #pinForm input{text-align:center;font-size:1.5rem;letter-spacing:.3em;width:12rem}
 #pinForm,.sheet h2{font-family:var(--serif)}
 
-.panel{max-width:860px;margin:0 auto}
+.panel{max-width:64rem;margin:0 auto}
 .panel .eyebrow{margin:0 0 .5rem}
 .panelhead{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap}
 .panel h1{font-size:var(--step-3)}
@@ -168,7 +171,7 @@ input:focus,select:focus{outline:none;border-color:var(--accent)}
 .ptabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
 #saved{min-height:1.6em;font-size:.9rem;margin:.4rem 0 0}
 .panel h2{margin:2.4rem 0 .8rem;font-size:1.15rem;font-weight:400;color:var(--muted);letter-spacing:.02em;padding-bottom:.6rem;border-bottom:1px solid var(--line)}
-.panel h2:first-child{margin-top:1.4rem}
+.panel h2:first-child,.panel h2.first{margin-top:1.4rem}
 .panel p{margin:.4rem 0 .8rem}
 .row2{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}
 .row2 input[type=text]{flex:1;min-width:12rem}
@@ -188,3 +191,13 @@ input:focus,select:focus{outline:none;border-color:var(--accent)}
 .swatch b{font-family:var(--serif);font-size:1.8rem;font-weight:600}
 .swatch i{position:absolute;right:.6rem;bottom:.6rem;width:.8rem;height:.8rem;border-radius:50%}
 .tname{font-family:var(--serif)}
+
+/* appearance popover (every page) */
+#themeWrap{position:relative}
+.aa{font-family:var(--serif);font-size:1.05rem;font-weight:600}
+.pop{position:absolute;right:0;top:calc(100% + .6rem);z-index:30;width:min(92vw,21rem);background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:1rem 1.1rem 1.1rem;box-shadow:0 12px 32px rgba(0,0,0,.14)}
+.pop-title{margin:0 0 .2rem;color:var(--muted);font-size:var(--step--1);letter-spacing:.06em;text-transform:uppercase}
+.themes.small{grid-template-columns:repeat(3,1fr);gap:.4rem;margin-top:.6rem}
+.themes.small .swatch{height:3.2rem}
+.themes.small .swatch b{font-size:1.25rem}
+.themes.small .tname{font-size:var(--step--1)}

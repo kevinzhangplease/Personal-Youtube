@@ -3,6 +3,7 @@ import { S, loadAll, loadLocal, saveLocal, getTheme, overLimit } from './store.j
 import { renderToday, renderLibrary, renderChannel, renderVideo, renderBookmarks, setHooks } from './views.js';
 import { openPlayer, closePlayer, initPlayerControls, isOpen } from './player.js';
 import { THEMES } from './themes.js';
+import { initAppearance, isOpen as themeOpen } from './appearance.js';
 import { initParent, askPin, openManage, lockParent, setParentHooks } from './parent.js';
 
 /* ---------- theme + clock ---------- */
@@ -53,7 +54,7 @@ $('endBack').addEventListener('click', () => { $('endcard').hidden = true; });
 
 /* ---------- keyboard: arrows move through the page, Esc goes back ---------- */
 document.addEventListener('keydown', (e) => {
-  if (isOpen() || !$('pinDlg').hidden || !$('parent').hidden || !$('closed').hidden) return;
+  if (isOpen() || themeOpen() || !$('pinDlg').hidden || !$('parent').hidden || !$('closed').hidden) return;
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
     const els = [...document.querySelectorAll('#nav a, #topright button, #view a, #view button')].filter((el) => !el.hidden && el.offsetParent !== null);
@@ -65,7 +66,7 @@ document.addEventListener('keydown', (e) => {
 
 /* ---------- start ---------- */
 loadLocal(); applyTheme(); setInterval(applyTheme, 30000);
-initPlayerControls(); initParent();
+initPlayerControls(); initParent(); initAppearance(applyTheme);
 setHooks({ rerender, play });
 setParentHooks({ changed: rerender, locked: rerender, theme: applyTheme });
 $('btnLock').addEventListener('click', () => askPin(openManage));
