@@ -1,9 +1,11 @@
 // The locked-down player: YouTube's own player underneath, our own glass and controls on top.
-import { $, fmtTime, thumbUrl, title, blurb } from './ui.js';
+import { $, fmtTime, fmtLen, thumbUrl, title, blurb } from './ui.js';
 import { S, saveLocal, limitSecs, overLimit } from './store.js';
 
 let yt = null, ytReady = null, cur = null, onClose = () => {};
 let ticker = 0, lastSave = 0, uiTimer = 0, warned = false, state = -1, stall = 0, applied = false;
+let introRun = 0, introActive = false, ready = false, started = false, closing = false, resumeAt = 0;
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const RATES = [0.75, 1, 1.25, 1.5];
 const PLAYING = 1, PAUSED = 2, BUFFERING = 3, ENDED = 0, UNSTARTED = -1;
 
@@ -26,37 +28,95 @@ function loadYT() {
 
 export const isOpen = () => !$('player').hidden;
 
-// v: {id, title}; closeCb(reason) with reason 'back' | 'ended' | 'limit'
+// v: {id, title, ...}; closeCb(reason) with reason 'back' | 'ended' | 'limit'
 export async function openPlayer(v, closeCb) {
   if (overLimit()) return closeCb('limit');
-  cur = v; onClose = closeCb; warned = false; state = UNSTARTED; applied = false;
+  cur = v; onClose = closeCb; warned = false; state = UNSTARTED; applied = false; ready = false; started = false; closing = false;
   closeOpts(); syncOptsUI();
+  const w = S.mem.watched[v.id];
+  resumeAt = w && !w.done && w.t > 10 ? Math.floor(w.t - 3) : 0;
   const p = $('player');
-  p.hidden = false; p.classList.remove('paused'); p.classList.add('ui');
+  p.classList.remove('paused', 'fadeout'); p.hidden = false; p.classList.add('ui', 'entering'); void p.offsetWidth; p.classList.remove('entering');   // fade up from black
   $('pmsg').hidden = true;
   $('title').textContent = title(v.title);
   $('coverImg').style.backgroundImage = 'url(' + thumbUrl(v.id) + ')';
   setCover(true, true);
-  clearTimeout(stall); stall = setTimeout(() => { if (cur && state !== PLAYING) showMsg('Still loading… is the internet working?'); }, 25000);
   $('seekFill').style.width = '0'; $('time').textContent = '0:00 / 0:00';
   bumpUI();
+  const useIntro = !reduced();
+  if (useIntro) runIntro(v);
   try {
     const pl = await loadYT();
-    const w = S.mem.watched[v.id];
-    const start = w && !w.done && w.t > 10 ? Math.floor(w.t - 3) : 0;
-    pl.loadVideoById({ videoId: v.id, startSeconds: start });
-    clearInterval(ticker); ticker = setInterval(tick, 500);
-  } catch { showMsg("Can't load the player. Check the internet connection."); }
+    if (cur !== v) return;
+    ready = true;
+    if (useIntro) pl.cueVideoById({ videoId: v.id, startSeconds: resumeAt });   // buffers quietly behind the title card
+    maybeStart();
+  } catch { endIntro(true); showMsg("Can't load the player. Check the internet connection."); }
+}
+
+// Playback begins only when the player is ready AND the title card has finished (or was skipped).
+function maybeStart() {
+  if (!cur || started || !ready || introActive) return;
+  started = true;
+  if (reduced()) yt.loadVideoById({ videoId: cur.id, startSeconds: resumeAt }); else yt.playVideo();
+  clearInterval(ticker); ticker = setInterval(tick, 500);
+  clearTimeout(stall); stall = setTimeout(() => { if (cur && state !== PLAYING) showMsg('Still loading… is the internet working?'); }, 25000);
+}
+
+/* ---------- the title card: black, then the title is written out slowly, then the details ---------- */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const longDate = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-CA', { day: 'numeric', month: 'long', year: 'numeric' }); };
+function shortBlurb(text) {
+  const first = blurb(text || '').split('\n').find((x) => x.trim()) || '';
+  return first.length > 260 ? first.slice(0, 260).replace(/\s+\S*$/, '') + '…' : first;
+}
+
+async function runIntro(v) {
+  const run = ++introRun, el = $('intro');
+  introActive = true;
+  const alive = () => run === introRun && introActive;
+  const chars = Array.from(title(v.title));
+  const typed = $('tt'), ghost = $('tg');
+  typed.textContent = ''; ghost.textContent = chars.join('');          // the unwritten part is invisible but holds its space
+  $('introMeta').textContent = [title(v.ch ? v.ch.title : v.chTitle), v.published && longDate(v.published), fmtLen(S.mem.lengths[v.id] || (S.mem.watched[v.id] && S.mem.watched[v.id].d))].filter(Boolean).join('   ·   ')
+    + (resumeAt ? (v ? '\nContinuing from ' + fmtTime(resumeAt) : '') : '');
+  $('introDesc').textContent = shortBlurb(v.description);
+  el.className = ''; el.hidden = false; void el.offsetWidth; el.classList.add('i-show');
+  await sleep(1000); if (!alive()) return;
+  const per = Math.max(30, Math.min(70, 2800 / Math.max(chars.length, 1)));
+  for (let i = 1; i <= chars.length; i++) {
+    typed.textContent = chars.slice(0, i).join(''); ghost.textContent = chars.slice(i).join('');
+    await sleep(per); if (!alive()) return;
+  }
+  await sleep(450); if (!alive()) return;
+  el.classList.add('i-rule'); await sleep(900); if (!alive()) return;
+  el.classList.add('i-meta'); await sleep(1100); if (!alive()) return;
+  el.classList.add('i-desc'); await sleep(2600); if (!alive()) return;
+  endIntro();
+}
+
+function endIntro(immediate) {
+  if (!introActive && $('intro').hidden) return;
+  introRun++; introActive = false;
+  const el = $('intro');
+  if (immediate || reduced()) { el.hidden = true; el.className = ''; }
+  else { el.classList.add('i-out'); setTimeout(() => { if (!introActive) { el.hidden = true; el.className = ''; } }, 1100); }
+  maybeStart();
 }
 
 export function closePlayer(reason = 'back') {
+  const p = $('player');
+  if (closing || p.hidden) return;
+  closing = true; introRun++; introActive = false;
   clearInterval(ticker); clearTimeout(stall);
   try { if (yt && yt.stopVideo) yt.stopVideo(); } catch {}
   saveProgress(true);
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  $('player').hidden = true;
-  const v = cur; cur = null;
-  onClose(reason, v);
+  const v = cur;
+  const finish = () => { p.hidden = true; p.classList.remove('fadeout'); $('intro').hidden = true; $('intro').className = ''; cur = null; closing = false; onClose(reason, v); };
+  if (reduced()) return finish();
+  p.style.setProperty('--fo', reason === 'ended' ? '1000ms' : '450ms'); p.classList.add('fadeout');
+  setTimeout(finish, reason === 'ended' ? 1000 : 450);
 }
 
 function setCover(on, loading) { const c = $('cover'); c.classList.toggle('on', on); c.classList.toggle('loading', !!loading); }
@@ -143,6 +203,7 @@ function toggleCC() {
 }
 
 export function initPlayerControls() {
+  $('intro').addEventListener('click', () => endIntro());
   $('glass').addEventListener('click', () => { toggle(); bumpUI(); });
   $('coverPlay').addEventListener('click', () => { toggle(); bumpUI(); });
   $('player').addEventListener('mousemove', bumpUI);
@@ -166,6 +227,7 @@ export function initPlayerControls() {
   $('seek').addEventListener('click', (e) => { if (!yt) return; const r = $('seek').getBoundingClientRect(); yt.seekTo(((e.clientX - r.left) / r.width) * yt.getDuration(), true); bumpUI(); });
   document.addEventListener('keydown', (e) => {
     if (!isOpen()) return;
+    if (introActive && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); endIntro(); return; }
     if (e.key === ' ' || e.key === 'k') { e.preventDefault(); toggle(); bumpUI(); }
     else if (e.key === 'ArrowLeft') { skip(-10); bumpUI(); }
     else if (e.key === 'ArrowRight') { skip(10); bumpUI(); }

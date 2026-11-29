@@ -30,6 +30,34 @@ function render() {
   ({ today: renderToday, library: renderLibrary, channel: () => renderChannel(arg), video: () => renderVideo(arg), bookmarks: renderBookmarks }[name] || renderToday)();
   syncClosed();
 }
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DEPTH = { today: 0, library: 1, bookmarks: 1, channel: 2, video: 3 };
+let lastName = route().name, navToken = 0;
+
+// Lines of the new page appear one after another, like reading down a page.
+function reveal() {
+  const v = $('view'); if (reduced()) return;
+  let i = 0;
+  v.querySelectorAll('.hello > *, .chhead > *, .vpage > *, .shead, .row, .toolbar, .end, .note, .empty > *').forEach((el) => { el.classList.add('rise'); el.style.setProperty('--i', Math.min(i++, 9)); });
+  v.classList.add('stagger');
+  clearTimeout(reveal.t); reveal.t = setTimeout(() => { v.classList.remove('stagger'); v.querySelectorAll('.rise').forEach((el) => el.classList.remove('rise')); }, 2800);
+}
+
+// Turning a page: the old one slides away and fades, the new one arrives.
+async function turnPage() {
+  const token = ++navToken, v = $('view'), { name } = route();
+  const back = (DEPTH[name] ?? 0) < (DEPTH[lastName] ?? 0);
+  lastName = name;
+  if (reduced()) { render(); window.scrollTo(0, 0); return; }
+  v.dataset.dir = back ? 'back' : 'fwd';
+  v.classList.add('leaving');
+  await new Promise((r) => setTimeout(r, 300));
+  if (token !== navToken) return;
+  render(); window.scrollTo(0, 0);
+  v.classList.remove('leaving'); v.classList.add('pre'); void v.offsetWidth; v.classList.remove('pre');
+  reveal();
+}
+
 const rerender = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };
 
 /* ---------- limit / closed screen ---------- */
@@ -71,7 +99,7 @@ setHooks({ rerender, play });
 setParentHooks({ changed: rerender, locked: rerender, theme: applyTheme });
 $('btnLock').addEventListener('click', () => askPin(openManage));
 $('btnManage').addEventListener('click', openManage);
-window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', turnPage);
 render();
-loadAll().then(render);
+loadAll().then(() => { render(); reveal(); });
 requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('ready')));

@@ -3,6 +3,7 @@
   --bg:#F6F1E7; --surface:#FBF8F1; --ink:#2B2A27; --muted:#6A645A; --line:#E3DBCB;
   --accent:#B0502F; --accent-ink:#FFF8EE; --err:#A8412A;
   --t:200ms;
+  --t-theme:450ms;
   --gutter:clamp(20px,5vw,112px);
   --step--1:clamp(.84rem,.82rem + .1vw,.92rem);
   --step-1:clamp(1.15rem,1.08rem + .35vw,1.35rem);
@@ -214,3 +215,50 @@ input:focus,select:focus{outline:none;border-color:var(--accent)}
 .themes.small .swatch{height:3.2rem}
 .themes.small .swatch b{font-size:1.25rem}
 .themes.small .tname{font-size:var(--step--1)}
+
+/* ---------- slow, gentle motion (all of it switches off for prefers-reduced-motion) ---------- */
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+/* turning a page */
+#view{--dx:28px;transition:opacity 520ms ease-out,transform 520ms ease-out}
+#view[data-dir=back]{--dx:-28px}
+#view.leaving{opacity:0;transform:translateX(calc(var(--dx) * -1));transition:opacity 280ms ease-in,transform 280ms ease-in}
+#view.pre{opacity:0;transform:translateX(var(--dx));transition:none}
+#view.stagger .rise{animation:rise 700ms ease-out both;animation-delay:calc(var(--i,0) * 90ms + 120ms)}
+
+/* panels and screens fade in */
+.modal:not([hidden]){animation:fade 320ms ease both}
+.pop:not([hidden]){animation:fade 220ms ease both}
+.screen:not([hidden]){animation:fade 800ms ease both}
+.screen:not([hidden]) .screen-inner>*{animation:rise 1000ms ease-out both}
+.screen:not([hidden]) .screen-inner>:nth-child(1){animation-delay:250ms}
+.screen:not([hidden]) .screen-inner>:nth-child(2){animation-delay:800ms}
+.screen:not([hidden]) .screen-inner>:nth-child(3){animation-delay:1500ms}
+.screen:not([hidden]) .screen-inner>:nth-child(4){animation-delay:2200ms}
+
+/* colours change slowly when the theme changes */
+html.ready .row,html.ready .row::after,html.ready .pop,html.ready .btn,html.ready .quiet,html.ready .tag,html.ready .seg,html.ready .seg button,
+html.ready input,html.ready select,html.ready .shead,html.ready .ptabs,html.ready .item,html.ready .result,html.ready .sheet,html.ready #nav a{
+  transition:background-color var(--t-theme) ease,color var(--t-theme) ease,border-color var(--t-theme) ease}
+
+/* player: fades up from black, fades out on leaving */
+#player{transition:opacity 600ms ease}
+#player.entering{opacity:0}
+#player.fadeout{opacity:0;transition-duration:var(--fo,450ms)}
+
+/* the title card before a video */
+#intro{position:absolute;inset:0;z-index:8;background:#0d0c0b;display:flex;align-items:center;justify-content:center;padding:var(--space);opacity:0;transition:opacity 900ms ease;cursor:pointer}
+#intro.i-show{opacity:1}
+#intro.i-out{opacity:0;transition:opacity 1100ms ease}
+.intro-inner{max-width:46rem;text-align:center;color:#EDE6D9}
+#introTitle{font-family:var(--serif);font-weight:400;font-size:var(--step-4);line-height:1.2;margin:0}
+#tg{color:transparent}
+#introRule{height:1px;width:0;background:rgba(237,230,217,.4);margin:1.8rem auto;transition:width 900ms ease}
+#intro.i-rule #introRule{width:7rem}
+#introMeta{margin:0;color:#B9B0A2;font-size:var(--step-0,1rem);letter-spacing:.03em;white-space:pre-line;opacity:0;transition:opacity 1000ms ease}
+#introDesc{margin:1.4rem auto 0;color:#968E81;max-width:38rem;opacity:0;transition:opacity 1200ms ease}
+#intro.i-meta #introMeta,#intro.i-desc #introDesc{opacity:1}
+#introSkip{position:absolute;right:clamp(20px,3vw,48px);bottom:clamp(20px,3vw,48px);border:0;background:none;color:#8F8779;font-size:.95rem;opacity:0;transition:opacity 800ms ease 1.8s}
+#intro.i-show #introSkip{opacity:1}
+#player .pbtn{z-index:9}
