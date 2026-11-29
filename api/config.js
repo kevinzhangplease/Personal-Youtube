@@ -108,6 +108,7 @@ module.exports = async (req, res) => {
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (e) {
     console.error(e);
+    if (e && e.code === 'NO_STORAGE') return res.status(500).json({ error: 'Storage is not set up yet: connect a private Blob store to the Vercel project, then redeploy.' });
     return res.status(500).json({ error: 'Server error' });
   }
 };

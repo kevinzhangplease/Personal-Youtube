@@ -27,6 +27,9 @@ async function readConfig() {
 }
 
 async function writeConfig(cfg) {
+  if (process.env.VERCEL && !useBlob()) {
+    const e = new Error('NO_STORAGE'); e.code = 'NO_STORAGE'; throw e;
+  }
   const body = JSON.stringify(cfg);
   if (useBlob()) {
     const { put } = require('@vercel/blob');
