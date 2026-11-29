@@ -35,8 +35,10 @@
 [data-theme=midnight]{--bg:#141A22;--surface:#1C2430;--ink:#E4E9F0;--muted:#96A3B3;--line:#2C3746;--accent:#E6967A;--accent-ink:#141A22;--err:#F09A85;color-scheme:dark}
 
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.6}
-html.ready body{transition:background-color var(--t),color var(--t)}
+html,body{margin:0;color:var(--ink);font-family:var(--body);line-height:1.6}
+html{background-color:var(--bg);background-image:var(--vignette),var(--grain);background-repeat:no-repeat,repeat;background-attachment:fixed,scroll}
+body{background:transparent}
+html.ready{transition:background-color var(--t),color var(--t)}
 body{min-height:100vh}
 [hidden]{display:none!important}
 a{color:inherit}
@@ -302,3 +304,83 @@ html.ready input,html.ready select,html.ready .shead,html.ready .ptabs,html.read
 .chhead + .toolbar{margin-top:var(--s3)}
 .plrow .rthumb{box-shadow:0 calc(var(--s1) * -1) 0 calc(var(--s0) * -1) var(--line)}
 .chhead + .shelf{margin-top:var(--s3)}
+
+/* =====================================================================
+   Depth: a gentle, printed-book feel. Everything below is shadow, highlight, grain and emboss —
+   it never changes layout. All colours come from per-theme tokens so every theme matches.
+   ===================================================================== */
+:root{
+  --shadow-rgb:70,48,28;                       /* warm brown shadows on light paper */
+  --hl:rgba(255,255,255,.7);                   /* the catch-light on an edge */
+  --emboss:0 1px 0 rgba(255,255,255,.7),0 -1px 0 rgba(70,48,28,.10);                 /* letterpress: ink pressed into the page */
+  --btn-ts:0 -1px 0 rgba(0,0,0,.28);
+  --lift:0 1px 2px rgba(var(--shadow-rgb),.25),0 4px 10px -2px rgba(var(--shadow-rgb),.22);   /* a print resting on the page */
+  --vignette:radial-gradient(130% 90% at 50% -10%,rgba(255,251,242,.7),rgba(255,251,242,0) 60%);
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .25 0 0 0 0 .17 0 0 0 0 .1 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+[data-theme=sky]{--shadow-rgb:35,50,62;--emboss:0 1px 0 rgba(255,255,255,.7),0 -1px 0 rgba(35,50,62,.10)}
+[data-theme=evening],[data-theme=midnight]{
+  --shadow-rgb:0,0,0;--hl:rgba(255,255,255,.055);
+  --emboss:0 -1px 0 rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.05);
+  --btn-ts:0 1px 0 rgba(255,255,255,.3);
+  --lift:0 1px 2px rgba(0,0,0,.5),0 5px 12px -2px rgba(0,0,0,.45);
+  --vignette:radial-gradient(130% 90% at 50% -10%,rgba(255,236,210,.055),rgba(255,236,210,0) 60%);
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .9 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* titles: letterpress emboss */
+h1,h2,h3,.shead,#title{text-shadow:var(--emboss)}
+#introTitle{text-shadow:0 -1px 0 rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.06)}
+.muted,.date,.rmeta,.rdesc{text-shadow:none}
+
+/* images: prints resting on the page, with a thin catch-light edge */
+.rthumb,.vstill,.avatar,.item img,.swatch{position:relative;box-shadow:var(--lift)}
+.rthumb::after,.vstill::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.07),inset 0 1px 0 rgba(255,255,255,.22)}
+.plrow .rthumb{box-shadow:0 calc(var(--s1) * -1) 0 calc(var(--s0) * -1) var(--line),var(--lift)}
+.vstill{box-shadow:0 2px 3px rgba(var(--shadow-rgb),.25),0 12px 28px -6px rgba(var(--shadow-rgb),.35)}
+
+/* printed rules: each hairline gets a pale line beneath it (engraved) */
+.shead,.ctabs,.ptabs,.panel h2,.item,#nav,.ctabs{box-shadow:0 1px 0 var(--hl)}
+.row::after{box-shadow:0 1px 0 var(--hl)}
+.row:hover,.row:focus-visible{box-shadow:inset 0 1px 0 var(--hl),0 3px 12px -4px rgba(var(--shadow-rgb),.18)}
+#nav{box-shadow:none}
+
+/* primary buttons: a wax seal — glossy highlight, raised edge, soft cast shadow */
+.btn,#row #cPlay,#coverPlay{
+  background-color:var(--accent);
+  background-image:radial-gradient(120% 140% at 28% 16%,rgba(255,255,255,.32),rgba(255,255,255,0) 52%),linear-gradient(180deg,rgba(255,255,255,.10),rgba(0,0,0,.14));
+  border:1px solid rgba(0,0,0,.14);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.38),inset 0 -2px 4px rgba(0,0,0,.26),inset 0 0 0 3px rgba(255,255,255,.05),0 1px 1px rgba(var(--shadow-rgb),.45),0 6px 14px -4px rgba(var(--shadow-rgb),.5);
+  text-shadow:var(--btn-ts);
+  transition:transform var(--t),box-shadow var(--t),filter var(--t);
+}
+.btn:hover,#row #cPlay:hover,#coverPlay:hover{filter:brightness(1.06)}
+.btn:active,#row #cPlay:active,#coverPlay:active{transform:translateY(1px);box-shadow:inset 0 2px 5px rgba(0,0,0,.35),0 1px 1px rgba(var(--shadow-rgb),.3)}
+.btn{border-radius:var(--radius)}
+
+/* secondary buttons: a pressed-paper label */
+.quiet{background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0)),var(--surface);box-shadow:inset 0 1px 0 var(--hl),0 1px 2px rgba(var(--shadow-rgb),.2),0 0 0 1px rgba(var(--shadow-rgb),.05)}
+.quiet:hover{background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,0)),var(--surface);box-shadow:inset 0 1px 0 var(--hl),0 2px 5px rgba(var(--shadow-rgb),.22),0 0 0 1px rgba(var(--shadow-rgb),.06)}
+.quiet:active{transform:translateY(1px);box-shadow:inset 0 1px 3px rgba(var(--shadow-rgb),.3)}
+.quiet[aria-pressed=true]{text-decoration:none;box-shadow:inset 0 1px 3px rgba(var(--shadow-rgb),.3),0 1px 0 var(--hl)}
+.panel .quiet,#nav a{box-shadow:none}
+.ptabs button,.ctabs a{background:none}
+
+/* segmented control: a recessed slot with a raised selected key */
+.seg{box-shadow:inset 0 1px 3px rgba(var(--shadow-rgb),.22),0 1px 0 var(--hl)}
+.seg button{background:none;box-shadow:none}
+.seg button[aria-pressed=true]{background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0)),var(--bg);box-shadow:inset 0 1px 0 var(--hl),0 1px 2px rgba(var(--shadow-rgb),.3),0 2px 6px -2px rgba(var(--shadow-rgb),.25)}
+
+/* fields: pressed into the page */
+input[type=text],input[type=password],input[type=number],select{box-shadow:inset 0 1px 3px rgba(var(--shadow-rgb),.18),0 1px 0 var(--hl)}
+
+/* floating sheets: raised paper */
+.pop,.sheet,.result{box-shadow:inset 0 1px 0 var(--hl),0 2px 4px rgba(var(--shadow-rgb),.18),0 16px 36px -10px rgba(var(--shadow-rgb),.35)}
+.theme[aria-checked=true]{box-shadow:inset 0 0 0 1px rgba(var(--shadow-rgb),.06),0 2px 8px -2px rgba(var(--shadow-rgb),.3)}
+
+/* inside the player (dark glass) */
+#row button:not(#cPlay),.pbtn,#optsPanel button{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -1px 0 rgba(0,0,0,.3),0 2px 6px rgba(0,0,0,.4)}
+#row button[aria-pressed=true]:not(#cPlay),#optsPanel button[aria-pressed=true]{background-image:linear-gradient(180deg,rgba(255,255,255,.18),rgba(0,0,0,.12))}
+#optsPanel{box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 16px 36px rgba(0,0,0,.5)}
+#seek{box-shadow:inset 0 1px 2px rgba(0,0,0,.5),0 1px 0 rgba(255,255,255,.08)}
+#seekFill{box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
