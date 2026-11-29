@@ -147,6 +147,19 @@ h1,h2,h3{font-family:var(--serif);font-weight:600;line-height:1.2;margin:0}
 .spacer{flex:1}
 #cVol{width:8rem;accent-color:var(--accent)}
 #stage,#glass,#cover{cursor:inherit}
+#row #cCC{font-weight:700;letter-spacing:.04em}
+#row button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+#row #cOpts{font-size:1rem}
+#optsPanel{position:absolute;right:clamp(20px,3vw,48px);bottom:calc(100% - 2.2rem);width:min(92vw,22rem);background:var(--panel);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:.6rem 1.1rem;box-shadow:0 12px 32px rgba(0,0,0,.4)}
+#optsPanel .opt{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.7rem 0}
+#optsPanel .opt+.opt{border-top:1px solid rgba(255,255,255,.08)}
+#optsPanel button{border:0;background:rgba(255,255,255,.14);color:#f1ece3;border-radius:8px;padding:.4rem .9rem}
+#optsPanel button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+#optsPanel .seg{background:rgba(255,255,255,.08);display:flex;gap:.2rem;border-radius:10px;padding:.2rem}
+#optsPanel .seg button{background:none;padding:.35rem .6rem}
+#optsPanel .seg button[aria-pressed=true]{background:var(--accent)}
+#optsPanel select{background:#2a2724;color:#f1ece3;border:1px solid rgba(255,255,255,.2);max-width:11rem}
+#optsPanel .hint{margin:0;padding:0 0 .6rem;color:#a9a195;font-size:.9rem}
 
 /* dialogs + parent area */
 .modal{z-index:40;background:rgba(28,26,23,.5);backdrop-filter:blur(3px)}

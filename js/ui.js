@@ -14,6 +14,12 @@ export function h(tag, attrs, ...kids) {
   return el;
 }
 
+// Titles and descriptions without emoji (keeps ©, ®, ™ and normal punctuation).
+const EMOJI = /[\p{Extended_Pictographic}\p{Regional_Indicator}\u200d\ufe0f\u20e3]/gu;
+export function plain(s) {
+  return String(s == null ? '' : s).replace(EMOJI, (m) => ('©®™'.includes(m) ? m : '')).replace(/[ \t]{2,}/g, ' ').replace(/^\s+|\s+$/g, '').replace(/\s+([|:;,.!?])(?=\s|$)/g, ' $1').replace(/ {2,}/g, ' ');
+}
+
 export function dayKey() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 
 export function fmtTime(s) {

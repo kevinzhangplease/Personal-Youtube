@@ -49,6 +49,12 @@ var ok=['paper','sage','sky','evening','midnight'];document.documentElement.data
   <div id="pmsg" hidden></div>
   <button id="pBack" class="pbtn">← Back</button>
   <div id="controls">
+    <div id="optsPanel" role="dialog" aria-label="Player options" hidden>
+      <div class="opt"><span>Captions</span><button id="oCC" aria-pressed="false">Off</button></div>
+      <div class="opt" id="ccLangRow" hidden><span>Language</span><select id="ccLang" aria-label="Caption language"></select></div>
+      <p id="ccHint" class="hint" hidden>Turn captions on to choose a language.</p>
+      <div class="opt"><span>Speed</span><div class="seg" id="rateSeg" role="group" aria-label="Playback speed"></div></div>
+    </div>
     <div id="title"></div>
     <div id="seek"><div id="seekFill"></div></div>
     <div id="row">
@@ -57,6 +63,8 @@ var ok=['paper','sage','sky','evening','midnight'];document.documentElement.data
       <button id="cFwd10" aria-label="Forward 10 seconds">10 ⟳</button>
       <span id="time">0:00 / 0:00</span>
       <span class="spacer"></span>
+      <button id="cCC" aria-pressed="false" aria-label="Captions" title="Captions (C)">CC</button>
+      <button id="cOpts" aria-haspopup="true" aria-expanded="false" aria-controls="optsPanel">Options</button>
       <button id="cMute" aria-label="Mute">🔊</button>
       <input id="cVol" type="range" min="0" max="100" value="100" aria-label="Volume">
       <button id="cFull" aria-label="Full screen">⛶</button>

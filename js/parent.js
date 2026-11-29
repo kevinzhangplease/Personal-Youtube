@@ -1,5 +1,5 @@
 // Parent area: PIN, adding channels, categories, bookmarks, limits.
-import { $, h, thumbFallback } from './ui.js';
+import { $, h, thumbFallback, plain } from './ui.js';
 import { S, api, save, loadFeeds, saveLocal } from './store.js';
 
 let pinThen = null, pinMode = 'verify', idleTimer = 0;
@@ -49,8 +49,8 @@ function renderManage() {
   for (const c of cfg.channels) {
     list.append(h('div', { class: 'item' },
       c.avatar ? h('img', { src: c.avatar, alt: '' }) : null,
-      h('div', { class: 'name', text: c.title }), catSelect(c),
-      h('button', { class: 'quiet danger', onclick: () => { if (confirm('Remove ' + c.title + '?')) { cfg.channels = cfg.channels.filter((x) => x !== c); delete S.feeds[c.id]; doSave().then(renderManage); } } }, 'Remove')));
+      h('div', { class: 'name', text: plain(c.title) }), catSelect(c),
+      h('button', { class: 'quiet danger', onclick: () => { if (confirm('Remove ' + plain(c.title) + '?')) { cfg.channels = cfg.channels.filter((x) => x !== c); delete S.feeds[c.id]; doSave().then(renderManage); } } }, 'Remove')));
   }
   const cl = $('catList'); cl.replaceChildren();
   cfg.categories.forEach((c, i) => {
@@ -65,7 +65,7 @@ function renderManage() {
   const fl = $('favList'); fl.replaceChildren();
   if (!cfg.favourites.length) fl.append(h('p', { class: 'muted' }, 'None. Paste a video link above, or press Bookmark on a video page while parent mode is on.'));
   for (const f of cfg.favourites.slice().reverse()) {
-    fl.append(h('div', { class: 'item' }, h('img', { class: 'sq', src: thumbFallback(f.videoId), alt: '' }), h('div', { class: 'name', text: f.title + (f.channelTitle ? ' — ' + f.channelTitle : '') }),
+    fl.append(h('div', { class: 'item' }, h('img', { class: 'sq', src: thumbFallback(f.videoId), alt: '' }), h('div', { class: 'name', text: plain(f.title) + (f.channelTitle ? ' — ' + plain(f.channelTitle) : '') }),
       h('button', { class: 'quiet danger', onclick: () => { cfg.favourites = cfg.favourites.filter((x) => x.videoId !== f.videoId); doSave().then(renderManage); } }, 'Remove')));
   }
   const used = Math.round(S.mem.usage.secs / 60);
@@ -101,19 +101,19 @@ export function initParent() {
       const r = await api('/api/resolve?q=' + encodeURIComponent(q));
       if (r.kind === 'video') {
         out.replaceChildren(h('div', { class: 'result' },
-          h('div', { class: 'item' }, h('img', { class: 'sq', src: thumbFallback(r.videoId), alt: '' }), h('div', { class: 'name', text: r.title + ' — ' + r.channelTitle })),
+          h('div', { class: 'item' }, h('img', { class: 'sq', src: thumbFallback(r.videoId), alt: '' }), h('div', { class: 'name', text: plain(r.title) + ' — ' + plain(r.channelTitle) })),
           h('button', { class: 'btn', onclick: async () => {
             if (!cfg.favourites.some((f) => f.videoId === r.videoId)) cfg.favourites.push({ videoId: r.videoId, title: r.title, channelTitle: r.channelTitle });
             await doSave(); out.replaceChildren(h('p', {}, '★ Bookmarked.')); $('addQ').value = ''; renderManage();
           } }, '★ Bookmark this video')));
         return;
       }
-      if (cfg.channels.some((c) => c.id === r.channelId)) { out.replaceChildren(h('p', {}, r.title + ' is already added.')); return; }
+      if (cfg.channels.some((c) => c.id === r.channelId)) { out.replaceChildren(h('p', {}, plain(r.title) + ' is already added.')); return; }
       const sel = h('select', { 'aria-label': 'Category' }, h('option', { value: '' }, '(no category)'), ...cfg.categories.map((k) => h('option', { value: k.id }, k.name)), h('option', { value: '__new' }, '+ New category…'));
       if (cfg.categories.length) sel.value = cfg.categories[0].id;
       out.replaceChildren(h('div', { class: 'result' },
-        h('div', { class: 'item' }, r.avatar ? h('img', { src: r.avatar, alt: '' }) : null, h('div', { class: 'name', text: r.title })),
-        r.description ? h('p', { class: 'muted', text: r.description }) : null,
+        h('div', { class: 'item' }, r.avatar ? h('img', { src: r.avatar, alt: '' }) : null, h('div', { class: 'name', text: plain(r.title) })),
+        r.description ? h('p', { class: 'muted', text: plain(r.description) }) : null,
         h('div', { class: 'row2' }, h('span', {}, 'Category:'), sel,
           h('button', { class: 'btn', onclick: async () => {
             let catId = sel.value;
@@ -124,7 +124,7 @@ export function initParent() {
             cfg.channels.push({ id: r.channelId, title: r.title, avatar: r.avatar, description: r.description || '', categoryId: catId });
             await doSave();
             try { const j = await api('/api/feed?ids=' + r.channelId); Object.assign(S.feeds, j.feeds); } catch {}
-            out.replaceChildren(h('p', {}, '✓ Added ' + r.title + '.')); $('addQ').value = ''; renderManage();
+            out.replaceChildren(h('p', {}, '✓ Added ' + plain(r.title) + '.')); $('addQ').value = ''; renderManage();
           } }, 'Add channel'))));
     } catch (ex) { out.replaceChildren(h('p', { class: 'err', text: ex.message })); }
   });

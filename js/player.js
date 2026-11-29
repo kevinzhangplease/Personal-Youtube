@@ -1,9 +1,10 @@
 // The locked-down player: YouTube's own player underneath, our own glass and controls on top.
-import { $, fmtTime, thumbUrl } from './ui.js';
+import { $, fmtTime, thumbUrl, plain } from './ui.js';
 import { S, saveLocal, limitSecs, overLimit } from './store.js';
 
 let yt = null, ytReady = null, cur = null, onClose = () => {};
-let ticker = 0, lastSave = 0, uiTimer = 0, warned = false, state = -1, stall = 0;
+let ticker = 0, lastSave = 0, uiTimer = 0, warned = false, state = -1, stall = 0, applied = false;
+const RATES = [0.75, 1, 1.25, 1.5];
 const PLAYING = 1, PAUSED = 2, BUFFERING = 3, ENDED = 0, UNSTARTED = -1;
 
 function loadYT() {
@@ -28,11 +29,12 @@ export const isOpen = () => !$('player').hidden;
 // v: {id, title}; closeCb(reason) with reason 'back' | 'ended' | 'limit'
 export async function openPlayer(v, closeCb) {
   if (overLimit()) return closeCb('limit');
-  cur = v; onClose = closeCb; warned = false; state = UNSTARTED;
+  cur = v; onClose = closeCb; warned = false; state = UNSTARTED; applied = false;
+  closeOpts(); syncOptsUI();
   const p = $('player');
   p.hidden = false; p.classList.remove('paused'); p.classList.add('ui');
   $('pmsg').hidden = true;
-  $('title').textContent = v.title;
+  $('title').textContent = plain(v.title);
   $('coverImg').style.backgroundImage = 'url(' + thumbUrl(v.id) + ')';
   setCover(true, true);
   clearTimeout(stall); stall = setTimeout(() => { if (cur && state !== PLAYING) showMsg('Still loading… is the internet working?'); }, 25000);
@@ -70,6 +72,7 @@ function onState(e) {
   setCover(state !== PLAYING, state === BUFFERING || state === UNSTARTED);
   if (state === PLAYING) {
     clearTimeout(stall); $('pmsg').hidden = true;
+    if (!applied) { applied = true; applyCaptions(); applyRate(); }
     try { const d = yt.getDuration(); if (d && cur) { S.mem.lengths[cur.id] = Math.round(d); saveLocal(); } } catch {}
   }
   if (state === ENDED) { markDone(); closePlayer('ended'); }
@@ -106,7 +109,38 @@ function tick() {
 
 const toggle = () => { if (!yt) return; state === PLAYING || state === BUFFERING ? yt.pauseVideo() : yt.playVideo(); };
 const skip = (s) => { if (yt) yt.seekTo(Math.max(0, yt.getCurrentTime() + s), true); };
-function bumpUI() { const p = $('player'); p.classList.add('ui'); clearTimeout(uiTimer); uiTimer = setTimeout(() => p.classList.remove('ui'), 3000); }
+function bumpUI() { const p = $('player'); p.classList.add('ui'); clearTimeout(uiTimer); if (!optsOpen()) uiTimer = setTimeout(() => p.classList.remove('ui'), 3000); }
+
+/* ---------- options: captions, language, speed (remembered on this device) ---------- */
+const optsOpen = () => !$('optsPanel').hidden;
+function closeOpts() { $('optsPanel').hidden = true; $('cOpts').setAttribute('aria-expanded', 'false'); }
+function applyCaptions() {
+  if (!yt) return;
+  try {
+    if (S.mem.cc) { yt.loadModule('captions'); if (S.mem.ccLang) yt.setOption('captions', 'track', { languageCode: S.mem.ccLang }); }
+    else yt.unloadModule('captions');
+  } catch {}
+}
+function applyRate() { try { if (yt) yt.setPlaybackRate(S.mem.rate || 1); } catch {} }
+function syncOptsUI() {
+  const on = !!S.mem.cc;
+  $('cCC').setAttribute('aria-pressed', String(on)); $('oCC').setAttribute('aria-pressed', String(on)); $('oCC').textContent = on ? 'On' : 'Off';
+  $('rateSeg').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.rate === (S.mem.rate || 1))));
+  // language list is only known once captions are running
+  let tracks = [];
+  try { if (on && yt) tracks = yt.getOption('captions', 'tracklist') || []; } catch {}
+  $('ccLangRow').hidden = !(on && tracks.length > 1); $('ccHint').hidden = on;
+  if (tracks.length > 1) {
+    const sel = $('ccLang'); sel.replaceChildren();
+    for (const t of tracks) { const o = document.createElement('option'); o.value = t.languageCode; o.textContent = t.displayName || t.languageName || t.languageCode; sel.append(o); }
+    let curLang = ''; try { curLang = (yt.getOption('captions', 'track') || {}).languageCode || ''; } catch {}
+    sel.value = S.mem.ccLang || curLang || tracks[0].languageCode;
+  }
+}
+function toggleCC() {
+  S.mem.cc = !S.mem.cc; saveLocal(); applyCaptions(); syncOptsUI();
+  showToast(S.mem.cc ? 'Captions on' : 'Captions off');
+}
 
 export function initPlayerControls() {
   $('glass').addEventListener('click', () => { toggle(); bumpUI(); });
@@ -120,6 +154,15 @@ export function initPlayerControls() {
   $('cMute').addEventListener('click', () => { if (!yt) return; if (yt.isMuted()) { yt.unMute(); $('cMute').textContent = '🔊'; } else { yt.mute(); $('cMute').textContent = '🔇'; } });
   $('cVol').addEventListener('input', (e) => { if (!yt) return; yt.setVolume(+e.target.value); if (yt.isMuted()) { yt.unMute(); $('cMute').textContent = '🔊'; } });
   $('cFull').addEventListener('click', () => { document.fullscreenElement ? document.exitFullscreen() : $('player').requestFullscreen && $('player').requestFullscreen().catch(() => {}); });
+  $('cCC').addEventListener('click', () => { toggleCC(); bumpUI(); });
+  $('oCC').addEventListener('click', () => { toggleCC(); bumpUI(); });
+  $('cOpts').addEventListener('click', () => { const open = $('optsPanel').hidden; $('optsPanel').hidden = !open; $('cOpts').setAttribute('aria-expanded', String(open)); if (open) syncOptsUI(); bumpUI(); });
+  $('ccLang').addEventListener('change', (e) => { S.mem.ccLang = e.target.value; saveLocal(); applyCaptions(); });
+  for (const r of RATES) {
+    const b = document.createElement('button'); b.dataset.rate = r; b.textContent = r + '×';
+    b.addEventListener('click', () => { S.mem.rate = r; saveLocal(); applyRate(); syncOptsUI(); bumpUI(); });
+    $('rateSeg').append(b);
+  }
   $('seek').addEventListener('click', (e) => { if (!yt) return; const r = $('seek').getBoundingClientRect(); yt.seekTo(((e.clientX - r.left) / r.width) * yt.getDuration(), true); bumpUI(); });
   document.addEventListener('keydown', (e) => {
     if (!isOpen()) return;
@@ -128,6 +171,8 @@ export function initPlayerControls() {
     else if (e.key === 'ArrowRight') { skip(10); bumpUI(); }
     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const v = Math.min(100, Math.max(0, +$('cVol').value + (e.key === 'ArrowUp' ? 10 : -10))); $('cVol').value = v; yt && yt.setVolume(v); bumpUI(); }
     else if (e.key === 'f') $('cFull').click();
+    else if (e.key === 'c') { toggleCC(); bumpUI(); }
+    else if (e.key === 'Escape' && optsOpen()) { closeOpts(); bumpUI(); }
     else if ((e.key === 'Escape' && !document.fullscreenElement) || e.key === 'Backspace') closePlayer('back');
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveProgress(true); });

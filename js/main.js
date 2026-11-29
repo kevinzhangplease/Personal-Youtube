@@ -1,4 +1,4 @@
-import { $ } from './ui.js';
+import { $, plain } from './ui.js';
 import { S, loadAll, loadLocal, saveLocal, getTheme, overLimit } from './store.js';
 import { renderToday, renderLibrary, renderChannel, renderVideo, renderBookmarks, setHooks } from './views.js';
 import { openPlayer, closePlayer, initPlayerControls, isOpen } from './player.js';
@@ -46,7 +46,7 @@ $('tuParent').addEventListener('click', () => askPin(() => {
 /* ---------- playback ---------- */
 function play(v) {
   openPlayer(v, (reason, vid) => {
-    if (reason === 'ended') { $('endTitle').textContent = (vid && vid.title) || ''; $('endcard').hidden = false; $('endBack').focus(); }
+    if (reason === 'ended') { $('endTitle').textContent = plain(vid && vid.title); $('endcard').hidden = false; $('endBack').focus(); }
     rerender();
   });
 }
