@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Kids Videos</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23e8590c'/%3E%3Cpath d='M38 28l36 22-36 22z' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header id="top">
+  <nav id="tabs" aria-label="Categories"></nav>
+  <div id="topright">
+    <button id="btnHide" class="pill" title="Hide videos already watched" aria-pressed="false">Hide watched</button>
+    <button id="btnManage" class="pill" hidden>Manage</button>
+    <button id="btnLock" class="pill icon" title="Parent area" aria-label="Parent area">🔒</button>
+  </div>
+</header>
+
+<main id="grid" aria-live="polite"></main>
+<div id="message" hidden></div>
+
+<!-- Player -->
+<section id="player" hidden>
+  <div id="stage"><div id="yt"></div></div>
+  <div id="cover"><div id="coverImg"></div><button id="coverPlay" aria-label="Play">▶</button></div>
+  <div id="glass"></div>
+  <div id="pmsg" hidden></div>
+  <button id="pBack" class="pill big">← Back</button>
+  <div id="controls">
+    <div id="title"></div>
+    <div id="seek"><div id="seekFill"></div></div>
+    <div id="row">
+      <button id="cBack10" aria-label="Back 10 seconds">⟲ 10</button>
+      <button id="cPlay" aria-label="Play or pause">⏸</button>
+      <button id="cFwd10" aria-label="Forward 10 seconds">10 ⟳</button>
+      <span id="time">0:00 / 0:00</span>
+      <span class="spacer"></span>
+      <button id="cMute" aria-label="Mute">🔊</button>
+      <input id="cVol" type="range" min="0" max="100" value="100" aria-label="Volume">
+      <button id="cFull" aria-label="Full screen">⛶</button>
+    </div>
+  </div>
+</section>
+
+<!-- Time's up -->
+<section id="timeup" hidden>
+  <div class="card center">
+    <div class="moon">🌙</div>
+    <h1>All done for today</h1>
+    <p>See you tomorrow!</p>
+    <button id="tuParent" class="pill">Parent</button>
+  </div>
+</section>
+
+<!-- PIN dialog -->
+<section id="pinDlg" class="modal" hidden>
+  <form class="card center" id="pinForm" autocomplete="off">
+    <h2 id="pinTitle">Parent PIN</h2>
+    <p id="pinHelp" class="muted"></p>
+    <input id="pin1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="PIN" autocomplete="off">
+    <input id="pin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="Repeat PIN" autocomplete="off" hidden>
+    <div id="pinErr" class="err"></div>
+    <div class="btns"><button type="button" id="pinCancel" class="pill">Cancel</button><button type="submit" class="pill primary">OK</button></div>
+  </form>
+</section>
+
+<!-- Parent panel -->
+<section id="parent" class="modal scroll" hidden>
+  <div class="panel">
+    <div class="panelhead"><h1>Parent area</h1><div><button id="pLock" class="pill">Lock</button> <button id="pDone" class="pill primary">Done</button></div></div>
+    <div id="saved" class="muted" aria-live="polite"></div>
+
+    <h2>Add a channel or favourite video</h2>
+    <form id="addForm" class="row">
+      <input id="addQ" type="text" placeholder="Paste a channel link, @handle, or a video link" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="pill primary" type="submit">Look up</button>
+    </form>
+    <div id="addResult"></div>
+
+    <h2>Channels</h2>
+    <div id="chList"></div>
+
+    <h2>Categories</h2>
+    <div id="catList"></div>
+    <form id="catForm" class="row"><input id="catName" type="text" placeholder="New category name" maxlength="40"><button class="pill" type="submit">Add category</button></form>
+
+    <h2>Favourite videos</h2>
+    <div id="favList"></div>
+
+    <h2>Daily time limit</h2>
+    <div class="row">
+      <input id="limit" type="number" min="0" max="1440" step="5" style="max-width:8rem"> <span>minutes per day (0 = no limit)</span>
+    </div>
+    <p class="muted" id="usage"></p>
+    <button id="resetToday" class="pill">Reset today's time</button>
+
+    <h2>Change PIN</h2>
+    <form id="newPinForm" class="row"><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="New PIN (4–8 digits)" autocomplete="off"><button class="pill" type="submit">Change PIN</button></form>
+  </div>
+</section>
+
+<script src="app.js"></script>
+</body>
+</html>
