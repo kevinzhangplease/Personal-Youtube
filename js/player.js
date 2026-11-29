@@ -1,5 +1,5 @@
 // The locked-down player: YouTube's own player underneath, our own glass and controls on top.
-import { $, fmtTime, thumbUrl, plain } from './ui.js';
+import { $, fmtTime, thumbUrl, title, blurb } from './ui.js';
 import { S, saveLocal, limitSecs, overLimit } from './store.js';
 
 let yt = null, ytReady = null, cur = null, onClose = () => {};
@@ -34,7 +34,7 @@ export async function openPlayer(v, closeCb) {
   const p = $('player');
   p.hidden = false; p.classList.remove('paused'); p.classList.add('ui');
   $('pmsg').hidden = true;
-  $('title').textContent = plain(v.title);
+  $('title').textContent = title(v.title);
   $('coverImg').style.backgroundImage = 'url(' + thumbUrl(v.id) + ')';
   setCover(true, true);
   clearTimeout(stall); stall = setTimeout(() => { if (cur && state !== PLAYING) showMsg('Still loading… is the internet working?'); }, 25000);

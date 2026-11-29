@@ -20,6 +20,35 @@ export function plain(s) {
   return String(s == null ? '' : s).replace(EMOJI, (m) => ('©®™'.includes(m) ? m : '')).replace(/[ \t]{2,}/g, ' ').replace(/^\s+|\s+$/g, '').replace(/\s+([|:;,.!?])(?=\s|$)/g, ' $1').replace(/ {2,}/g, ' ');
 }
 
+/* ---------- calmer capitalisation ---------- */
+const ACRO = new Set('TV UK US USA EU UN ABC BBC CBBC PBS NBC CBC CBS HD UHD ASMR DIY DNA STEM LEGO NASA AI PJ DJ OK ID CD DVD GPS FBI SOS CGI PE VR AR II III IV VI VII VIII IX XI XII ABCS'.split(' '));
+const SMALL = new Set('a an the and but or for nor of in on at to by up as vs'.split(' '));
+const COMMON = new Set('the and for not you all new big fun old day how why who can get got has had his her its our out one two six ten top win now see use way try say mix art car cat dog pig run sun toy bed box bus sea sky red her him she was are but off'.split(' '));
+
+// SHOUTED TITLES -> Title Case. Short unknown caps (e.g. "BBC") are kept as acronyms in normal titles.
+export function title(s) {
+  s = plain(s);
+  const letters = s.replace(/[^A-Za-z]/g, ''), upper = letters.replace(/[^A-Z]/g, '');
+  const allCaps = letters.length >= 4 && upper.length / letters.length > 0.8;
+  let first = true;
+  return s.replace(/[A-Za-z][A-Za-z'’]*|[^A-Za-z]+/g, (tok) => {
+    if (!/^[A-Za-z]/.test(tok)) { if (/[|:–—!?]|\s-\s/.test(tok)) first = true; return tok; }
+    const core = tok.replace(/['’]/g, ''), wasFirst = first; first = false;
+    if (core.length < 2 || core !== core.toUpperCase() || ACRO.has(core)) return tok;
+    if (!allCaps && core.length <= 3 && !COMMON.has(core.toLowerCase()) && !SMALL.has(core.toLowerCase())) return tok;
+    const lower = tok.toLowerCase();
+    return SMALL.has(lower) && !wasFirst ? lower : lower[0].toUpperCase() + lower.slice(1);
+  });
+}
+
+// Descriptions: SHOUTED words are calmed to a capital letter plus lowercase (names stay recognisable).
+export function blurb(s) {
+  return plain(s).replace(/[A-Za-z][A-Za-z'’]*/g, (w) => {
+    const core = w.replace(/['’]/g, '');
+    return core.length >= 4 && core === core.toUpperCase() && !ACRO.has(core) ? w[0] + w.slice(1).toLowerCase() : w;
+  });
+}
+
 export function dayKey() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 
 export function fmtTime(s) {

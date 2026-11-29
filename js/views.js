@@ -1,5 +1,5 @@
 // The screens: Today, Library, Channel, Video, Bookmarks.
-import { $, h, ago, fmtLen, greeting, longDate, thumbImg, plain } from './ui.js';
+import { $, h, ago, fmtLen, greeting, longDate, thumbImg, title, blurb } from './ui.js';
 import { S, channelById, categoryName, lengthOf, isBlocked, isDone, findVideo, loadPopular, minutesLeft, saveLocal, save } from './store.js';
 
 const hooks = { rerender: () => {}, play: () => {} };
@@ -22,13 +22,13 @@ function statusTag(id) {
 // One video as a line in a book's contents.
 function videoRow(v, { channel = true } = {}) {
   const w = S.mem.watched[v.id];
-  const meta = [channel && plain(v.ch ? v.ch.title : v.chTitle), fmtLen(lengthOf(v.id)), v.published && ago(v.published)].filter(Boolean).join(' · ');
+  const meta = [channel && title(v.ch ? v.ch.title : v.chTitle), fmtLen(lengthOf(v.id)), v.published && ago(v.published)].filter(Boolean).join(' · ');
   return h('a', { class: 'row' + (w && w.done ? ' done' : ''), href: '#/video/' + v.id },
     h('div', { class: 'rthumb' }, thumbImg(v.id)),
     h('div', { class: 'rbody' },
-      h('h3', { class: 'rtitle', text: plain(v.title) }),
+      h('h3', { class: 'rtitle', text: title(v.title) }),
       h('div', { class: 'rmeta' }, meta, statusTag(v.id)),
-      v.description ? h('p', { class: 'rdesc', text: plain(v.description) }) : null));
+      v.description ? h('p', { class: 'rdesc', text: blurb(v.description) }) : null));
 }
 
 const section = (title, ...kids) => h('section', { class: 'shelf' }, title ? h('h2', { class: 'shead', text: title }) : null, ...kids);
@@ -74,9 +74,9 @@ function channelRow(c) {
   return h('a', { class: 'row crow', href: '#/channel/' + c.id },
     c.avatar ? h('img', { class: 'avatar', src: c.avatar, alt: '', loading: 'lazy' }) : h('div', { class: 'avatar blank' }),
     h('div', { class: 'rbody' },
-      h('h3', { class: 'rtitle', text: plain(c.title) }),
+      h('h3', { class: 'rtitle', text: title(c.title) }),
       h('div', { class: 'rmeta', text: line }),
-      c.description ? h('p', { class: 'rdesc', text: plain(c.description) }) : null));
+      c.description ? h('p', { class: 'rdesc', text: blurb(c.description) }) : null));
 }
 
 export function renderLibrary() {
@@ -88,7 +88,7 @@ export function renderLibrary() {
   if (other.length) groups.push([S.cfg.categories.length ? 'Other' : '', other]);
   mount(
     h('header', { class: 'hello' }, h('h1', { text: 'Library' }), h('p', { class: 'date', text: S.cfg.channels.length + (S.cfg.channels.length === 1 ? ' channel' : ' channels') })),
-    groups.filter(([, chs]) => chs.length).map(([name, chs]) => section(name, chs.slice().sort((a, b) => plain(a.title).localeCompare(plain(b.title))).map(channelRow))));
+    groups.filter(([, chs]) => chs.length).map(([name, chs]) => section(name, chs.slice().sort((a, b) => title(a.title).localeCompare(title(b.title))).map(channelRow))));
 }
 
 /* ---------- Channel ---------- */
@@ -104,8 +104,8 @@ export function renderChannel(id) {
   const head = h('header', { class: 'chhead' },
     h('a', { class: 'back', href: '#/library' }, '← Library'),
     h('div', { class: 'chtitle' }, c.avatar ? h('img', { class: 'avatar big', src: c.avatar, alt: '' }) : null,
-      h('div', {}, h('h1', { text: plain(c.title) }), categoryName(c) ? h('p', { class: 'date', text: categoryName(c) }) : null)),
-    c.description ? h('p', { class: 'lede', text: plain(c.description) }) : null);
+      h('div', {}, h('h1', { text: title(c.title) }), categoryName(c) ? h('p', { class: 'date', text: categoryName(c) }) : null)),
+    c.description ? h('p', { class: 'lede', text: blurb(c.description) }) : null);
 
   let list;
   if (chSort === 'top') {
@@ -132,7 +132,7 @@ export function renderVideo(id) {
   if (!v) return mount(h('div', { class: 'empty' }, h('h1', { text: 'That video isn’t here.' }), h('a', { class: 'btn', href: '#/' }, 'Back to today')));
   const w = S.mem.watched[id];
   const len = lengthOf(id), left = minutesLeft();
-  const chName = plain(v.ch ? v.ch.title : v.chTitle);
+  const chName = title(v.ch ? v.ch.title : v.chTitle);
   const meta = [chName, fmtLen(len), v.published && ago(v.published)].filter(Boolean).join(' · ');
   const tooLong = left != null && len && len / 60 > left;
   const isFav = S.cfg.favourites.some((f) => f.videoId === id);
@@ -143,15 +143,15 @@ export function renderVideo(id) {
     await save(); hooks.rerender();
   } }, isFav ? '★ Remove bookmark' : '☆ Bookmark'));
   mount(
-    h('a', { class: 'back', href: v.ch ? '#/channel/' + v.ch.id : '#/' }, '← ' + (v.ch ? plain(v.ch.title) : 'Today')),
+    h('a', { class: 'back', href: v.ch ? '#/channel/' + v.ch.id : '#/' }, '← ' + (v.ch ? title(v.ch.title) : 'Today')),
     h('article', { class: 'vpage' },
       h('div', { class: 'vstill' }, thumbImg(id, true)),
       h('div', { class: 'vinfo' },
-        h('h1', { text: plain(v.title) }),
+        h('h1', { text: title(v.title) }),
         h('p', { class: 'rmeta', text: meta }),
         tooLong ? h('p', { class: 'status', text: 'This one is longer than the time left today.' }) : left != null ? h('p', { class: 'status', text: 'About ' + left + (left === 1 ? ' minute' : ' minutes') + ' left today.' }) : null,
         h('div', { class: 'actions' }, act),
-        v.description ? h('div', { class: 'desc' }, plain(v.description).split('\n').map((p) => h('p', { text: p }))) : null)));
+        v.description ? h('div', { class: 'desc' }, blurb(v.description).split('\n').map((p) => h('p', { text: p }))) : null)));
 }
 
 /* ---------- Bookmarks ---------- */
