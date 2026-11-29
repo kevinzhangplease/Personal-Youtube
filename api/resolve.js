@@ -42,8 +42,13 @@ async function channelFromPath(path) {
   if (!id) return null;
   const title = (html.match(/<meta property="og:title" content="([^"]*)"/) || [])[1] || '';
   const avatar = (html.match(/<meta property="og:image" content="([^"]*)"/) || [])[1] || '';
-  const description = (html.match(/<meta property="og:description" content="([^"]*)"/) || [])[1] || '';
-  return { kind: 'channel', channelId: id, title: decode(title), avatar: decode(avatar), description: decode(description).replace(/https?:\/\/\S+/g, '').trim().slice(0, 300) };
+  // The channel's own "About" text is fuller than the short preview tag; fall back to the tag.
+  const full = (html.match(/"channelMetadataRenderer":\{[^]*?"description":"((?:[^"\\]|\\.)*)"/) || [])[1];
+  let description = '';
+  try { description = full ? JSON.parse('"' + full + '"') : ''; } catch {}
+  if (!description) description = decode((html.match(/<meta property="og:description" content="([^"]*)"/) || [])[1] || '');
+  description = description.replace(/https?:\/\/\S+/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 400);
+  return { kind: 'channel', channelId: id, title: decode(title), avatar: decode(avatar), description };
 }
 
 module.exports = async (req, res) => {
@@ -68,3 +73,4 @@ module.exports = async (req, res) => {
     return res.status(500).json({ error: 'Lookup failed. Try again.' });
   }
 };
+module.exports.channelFromPath = channelFromPath;

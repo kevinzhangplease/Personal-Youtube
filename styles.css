@@ -287,3 +287,5 @@ html.ready input,html.ready select,html.ready .shead,html.ready .ptabs,html.read
 .narr-note{color:var(--muted);font-size:var(--step--1)}
 #narrVoice{max-width:100%}
 #narrOn{margin-left:-.75rem}
+
+.book .rdesc{max-width:none}

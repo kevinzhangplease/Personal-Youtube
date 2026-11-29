@@ -46,7 +46,8 @@ function clean(body, old) {
       id: c.id,
       title: str(c.title, 100),
       avatar: /^https:\/\//.test(c.avatar || '') ? str(c.avatar, 500) : '',
-      description: str(c.description, 300),
+      description: str(c.description, 400),
+      checkedAt: Number(c.checkedAt) > 0 ? Number(c.checkedAt) : 0,
       categoryId: catIds.has(c.categoryId) ? c.categoryId : '',
     });
   }

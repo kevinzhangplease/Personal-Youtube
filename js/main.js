@@ -1,5 +1,5 @@
 import { $, title, blurb } from './ui.js';
-import { S, loadAll, loadLocal, saveLocal, getTheme, overLimit } from './store.js';
+import { S, api, loadAll, loadLocal, saveLocal, getTheme, overLimit } from './store.js';
 import { renderToday, renderLibrary, renderChannel, renderVideo, renderBookmarks, setHooks } from './views.js';
 import { openPlayer, closePlayer, initPlayerControls, isOpen } from './player.js';
 import { THEMES } from './themes.js';
@@ -101,5 +101,12 @@ $('btnLock').addEventListener('click', () => askPin(openManage));
 $('btnManage').addEventListener('click', openManage);
 window.addEventListener('hashchange', turnPage);
 render();
-loadAll().then(() => { render(); reveal(); });
+// Channel names, pictures and descriptions refresh themselves (checked on open, then every few hours).
+async function autoRefresh() {
+  const now = Date.now(), stale = (c) => !c.checkedAt || now - c.checkedAt > 7 * 864e5 || (!c.description && now - c.checkedAt > 864e5);
+  if (!S.cfg.channels.some(stale)) return;
+  try { const j = await api('/api/refresh', { method: 'POST' }); if (j.updated) { S.cfg = await api('/api/config'); rerender(); } } catch {}
+}
+loadAll().then(() => { render(); reveal(); autoRefresh(); });
+setInterval(autoRefresh, 6 * 3600 * 1000);
 requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('ready')));

@@ -138,7 +138,7 @@ export function initParent() {
               const name = (prompt('Name for the new category?') || '').trim(); if (!name) return;
               catId = 'c' + Math.random().toString(36).slice(2, 8); cfg.categories.push({ id: catId, name });
             }
-            cfg.channels.push({ id: r.channelId, title: r.title, avatar: r.avatar, description: r.description || '', categoryId: catId });
+            cfg.channels.push({ id: r.channelId, title: r.title, avatar: r.avatar, description: r.description || '', categoryId: catId, checkedAt: Date.now() });
             await doSave();
             try { const j = await api('/api/feed?ids=' + r.channelId); Object.assign(S.feeds, j.feeds); } catch {}
             out.replaceChildren(h('p', {}, '✓ Added ' + title(r.title) + '.')); $('addQ').value = ''; renderManage();
@@ -148,7 +148,7 @@ export function initParent() {
   $('refreshInfo').addEventListener('click', async () => {
     setSaved('Refreshing…');
     for (const c of S.cfg.channels) {
-      try { const r = await api('/api/resolve?q=' + c.id); if (r.channelId === c.id) { c.description = r.description || c.description || ''; if (r.avatar) c.avatar = r.avatar; } } catch {}
+      try { const r = await api('/api/resolve?q=' + c.id); if (r.channelId === c.id) { c.description = r.description || c.description || ''; if (r.avatar) c.avatar = r.avatar; c.checkedAt = Date.now(); } } catch {}
     }
     await doSave(); renderManage();
   });
