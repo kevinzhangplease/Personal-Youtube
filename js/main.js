@@ -2,13 +2,14 @@ import { $ } from './ui.js';
 import { S, loadAll, loadLocal, saveLocal, getTheme, overLimit } from './store.js';
 import { renderToday, renderLibrary, renderChannel, renderVideo, renderBookmarks, setHooks } from './views.js';
 import { openPlayer, closePlayer, initPlayerControls, isOpen } from './player.js';
+import { THEMES } from './themes.js';
 import { initParent, askPin, openManage, lockParent, setParentHooks } from './parent.js';
 
 /* ---------- theme + clock ---------- */
 function applyTheme() {
   const pref = getTheme(), d = new Date(), mins = d.getHours() * 60 + d.getMinutes();
   const evening = mins >= 17 * 60 + 30 || mins < 6 * 60 + 30;
-  document.documentElement.dataset.theme = pref === 'auto' ? (evening ? 'evening' : 'paper') : pref;
+  document.documentElement.dataset.theme = pref === 'auto' ? (evening ? 'evening' : 'paper') : THEMES.includes(pref) ? pref : 'paper';
   $('clock').textContent = d.toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' });
 }
 
@@ -72,3 +73,4 @@ $('btnManage').addEventListener('click', openManage);
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
 render();
 loadAll().then(render);
+requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('ready')));

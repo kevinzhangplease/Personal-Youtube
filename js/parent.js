@@ -1,6 +1,7 @@
 // Parent area: PIN, adding channels, categories, bookmarks, limits.
 import { $, h, thumbFallback } from './ui.js';
 import { S, api, save, loadFeeds, saveLocal, getTheme, setTheme } from './store.js';
+import { THEME_INFO } from './themes.js';
 
 let pinThen = null, pinMode = 'verify', idleTimer = 0;
 const cb = { changed: () => {}, locked: () => {}, theme: () => {} };
@@ -27,8 +28,23 @@ export function openManage() {
   $('parent').hidden = false; $('addResult').replaceChildren(); $('addQ').value = '';
   $('limit').value = S.cfg.dailyMinutes || 0;
   $('pinSection').hidden = !S.cfg.pinRequired;
-  $('themePref').value = getTheme();
+  showPane('library'); renderThemes();
   renderManage();
+}
+
+function showPane(name) {
+  $('paneLibrary').hidden = name !== 'library'; $('paneSettings').hidden = name !== 'settings';
+  document.querySelectorAll('.ptabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.pane === name)));
+}
+
+function renderThemes() {
+  const cur = getTheme(), grid = $('themeGrid'); grid.replaceChildren();
+  for (const t of THEME_INFO) {
+    const sw = t.id === 'auto'
+      ? h('span', { class: 'swatch', style: 'background:linear-gradient(135deg,#F6F1E7 50%,#1C1A17 50%)' }, h('i', { style: 'background:#D97757' }))
+      : h('span', { class: 'swatch', style: 'background:' + t.bg + ';color:' + t.ink + ';border-color:' + t.line }, h('b', { text: 'Aa' }), h('i', { style: 'background:' + t.accent }));
+    grid.append(h('button', { class: 'theme', role: 'radio', 'aria-checked': String(cur === t.id), title: t.note || '', onclick: () => { setTheme(t.id); cb.theme(); renderThemes(); } }, sw, h('span', { class: 'tname', text: t.name })));
+  }
 }
 
 function renderManage() {
@@ -136,7 +152,7 @@ export function initParent() {
   });
   $('limit').addEventListener('change', () => { S.cfg.dailyMinutes = Math.max(0, Math.round(+$('limit').value || 0)); doSave(); });
   $('resetToday').addEventListener('click', () => { S.mem.usage = { date: S.mem.usage.date, secs: 0, extraMins: 0 }; saveLocal(); renderManage(); });
-  $('themePref').addEventListener('change', () => { setTheme($('themePref').value); cb.theme(); });
+  document.querySelectorAll('.ptabs button').forEach((b) => b.addEventListener('click', () => showPane(b.dataset.pane)));
   $('newPinForm').addEventListener('submit', async (e) => {
     e.preventDefault(); const n = $('newPin').value;
     if (!/^\d{4,8}$/.test(n)) return setSaved('New PIN must be 4–8 digits.', true);
