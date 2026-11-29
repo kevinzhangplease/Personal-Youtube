@@ -6,7 +6,7 @@ const path = require('path');
 
 const KEY = 'kids-youtube/config.json';
 const LOCAL = path.join(__dirname, '..', '.data', 'config.json');
-const useBlob = () => !!process.env.BLOB_READ_WRITE_TOKEN;
+const useBlob = () => !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
 
 const EMPTY = () => ({ pin: null, categories: [], channels: [], favourites: [], dailyMinutes: 0 });
 
