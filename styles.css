@@ -259,11 +259,13 @@ html.ready input,html.ready select,html.ready .shead,html.ready .ptabs,html.read
 .intro-inner{max-width:46rem;text-align:center;color:#EDE6D9}
 #introTitle{font-family:var(--serif);font-weight:400;font-size:var(--step-4);line-height:1.2;margin:0}
 #tg{color:transparent}
-#introRule{height:1px;width:0;background:rgba(237,230,217,.4);margin:var(--s3) auto;transition:width 900ms ease}
+#introRule{height:1px;width:0;background:rgba(237,230,217,.4);margin:var(--s3) auto;transition:width 1500ms ease}
 #intro.i-rule #introRule{width:7rem}
-#introMeta{margin:0;color:#B9B0A2;letter-spacing:.03em;white-space:pre-line;opacity:0;transition:opacity 1000ms ease}
-#introDesc{margin:var(--s3) auto 0;color:#968E81;max-width:38rem;opacity:0;transition:opacity 1200ms ease}
-#intro.i-meta #introMeta,#intro.i-desc #introDesc{opacity:1}
+#introMeta{margin:0;color:#B9B0A2;letter-spacing:.03em;white-space:pre-line;opacity:0;transition:opacity 1800ms ease}
+#introDesc{margin:var(--s3) auto 0;color:#968E81;max-width:38rem}
+#introDesc .w{opacity:0;transition:opacity 900ms ease}
+#introDesc .w.on{opacity:1}
+#intro.i-meta #introMeta{opacity:1}
 #introSkip{position:absolute;right:var(--edge);bottom:var(--s3);border:0;background:none;color:#8F8779;font-size:.95rem;cursor:pointer;padding:var(--s1) .75rem;opacity:0;transition:opacity 800ms ease 1.8s}
 #intro.i-show #introSkip{opacity:1}
 #player .pbtn{z-index:9}

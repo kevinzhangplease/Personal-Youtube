@@ -82,6 +82,8 @@ const spokenTitle = (t, ch) => {
   return parts.join(', ').replace(/\s+[-–—]\s+/g, ', ').replace(/&/g, 'and');
 };
 
+const MIN_CARD_MS = 20000;   // the card always stays at least this long
+
 async function runIntro(v) {
   const run = ++introRun, el = $('intro');
   introActive = true;
@@ -95,23 +97,27 @@ async function runIntro(v) {
   typed.textContent = ''; ghost.textContent = chars.join('');          // the unwritten part is invisible but holds its space
   $('introMeta').textContent = [chName, v.published && longDate(v.published), fmtLen(S.mem.lengths[v.id] || (S.mem.watched[v.id] && S.mem.watched[v.id].d))].filter(Boolean).join('   ·   ')
     + (resumeAt ? '\nContinuing from ' + fmtTime(resumeAt) : '');
-  $('introDesc').textContent = brief;
+  const words = brief.split(' ').filter(Boolean), dEl = $('introDesc');
+  dEl.setAttribute('aria-label', brief);
+  dEl.replaceChildren(...words.map((w, i) => { const s = document.createElement('span'); s.className = 'w'; s.textContent = w + (i < words.length - 1 ? ' ' : ''); return s; }));   // words appear one at a time
   el.className = ''; el.hidden = false; void el.offsetWidth; el.classList.add('i-show');
-  await sleep(700); if (!alive()) return;
+  await sleep(1200); if (!alive()) return;
   const n = S.mem.narration || {};
   if (n.on !== false && speechSupported()) narr = speak(script, { voiceName: n.voice, rate: n.rate || 0.9 });
   await sleep(300); if (!alive()) return;
-  const per = Math.max(30, Math.min(70, 2800 / Math.max(chars.length, 1)));
+  // Slow, even reveal: title written out over ~6s, then the line, the details, then the description word by word.
+  const per = Math.max(70, Math.min(150, 6000 / Math.max(chars.length, 1)));
   for (let i = 1; i <= chars.length; i++) {
     typed.textContent = chars.slice(0, i).join(''); ghost.textContent = chars.slice(i).join('');
     await sleep(per); if (!alive()) return;
   }
-  await sleep(450); if (!alive()) return;
-  el.classList.add('i-rule'); await sleep(900); if (!alive()) return;
-  el.classList.add('i-meta'); await sleep(1100); if (!alive()) return;
-  el.classList.add('i-desc');
-  // The card stays until everything has been read out AND at least 10 seconds have passed, whichever is longer.
-  while (alive() && (Date.now() - t0 < 10000 || (narr && !narr.finished))) await sleep(120);
+  await sleep(1000); if (!alive()) return;
+  el.classList.add('i-rule'); await sleep(2000); if (!alive()) return;
+  el.classList.add('i-meta'); await sleep(2500); if (!alive()) return;
+  const step = Math.max(120, Math.min(320, 5500 / Math.max(words.length, 1)));
+  for (const w of dEl.children) { w.classList.add('on'); await sleep(step); if (!alive()) return; }
+  // The card stays until everything has been read out AND at least 20 seconds have passed, whichever is longer.
+  while (alive() && (Date.now() - t0 < MIN_CARD_MS || (narr && !narr.finished))) await sleep(120);
   if (!alive()) return;
   if (narr) { await sleep(900); if (!alive()) return; }
   endIntro();
