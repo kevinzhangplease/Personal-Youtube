@@ -64,6 +64,7 @@ export function loadLocal() {
   let m; try { m = JSON.parse(localStorage.getItem(LS)); } catch {}
   m = m || {};
   m.watched = m.watched || {}; m.blocked = m.blocked || []; m.lengths = m.lengths || {}; m.hideWatched = !!m.hideWatched;
+  m.narration = Object.assign({ on: true, voice: '', rate: 0.9 }, m.narration || {});
   if (!m.usage || m.usage.date !== dayKey()) m.usage = { date: dayKey(), secs: 0, extraMins: 0 };
   S.mem = m;
 }

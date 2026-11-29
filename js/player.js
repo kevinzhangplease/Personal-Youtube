@@ -1,10 +1,11 @@
 // The locked-down player: YouTube's own player underneath, our own glass and controls on top.
 import { $, fmtTime, fmtLen, thumbUrl, title, blurb } from './ui.js';
 import { S, saveLocal, limitSecs, overLimit } from './store.js';
+import { speak, supported as speechSupported } from './narrator.js';
 
 let yt = null, ytReady = null, cur = null, onClose = () => {};
 let ticker = 0, lastSave = 0, uiTimer = 0, warned = false, state = -1, stall = 0, applied = false;
-let introRun = 0, introActive = false, ready = false, started = false, closing = false, resumeAt = 0;
+let introRun = 0, introActive = false, ready = false, started = false, closing = false, resumeAt = 0, narr = null, userMuted = false;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const RATES = [0.75, 1, 1.25, 1.5];
 const PLAYING = 1, PAUSED = 2, BUFFERING = 3, ENDED = 0, UNSTARTED = -1;
@@ -15,7 +16,7 @@ function loadYT() {
     window.onYouTubeIframeAPIReady = () => {
       yt = new YT.Player('yt', {
         host: 'https://www.youtube-nocookie.com', width: '100%', height: '100%',
-        playerVars: { controls: 0, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, playsinline: 1, modestbranding: 1, autoplay: 1, origin: location.origin },
+        playerVars: { controls: 0, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, playsinline: 1, modestbranding: 1, autoplay: 0, origin: location.origin },
         events: { onReady: () => resolve(yt), onStateChange: onState, onError: onErr },
       });
     };
@@ -49,7 +50,7 @@ export async function openPlayer(v, closeCb) {
     const pl = await loadYT();
     if (cur !== v) return;
     ready = true;
-    if (useIntro) pl.cueVideoById({ videoId: v.id, startSeconds: resumeAt });   // buffers quietly behind the title card
+    if (useIntro) { try { pl.mute(); } catch {} pl.cueVideoById({ videoId: v.id, startSeconds: resumeAt }); }   // buffers silently behind the title card; cannot start until the card ends
     maybeStart();
   } catch { endIntro(true); showMsg("Can't load the player. Check the internet connection."); }
 }
@@ -58,7 +59,8 @@ export async function openPlayer(v, closeCb) {
 function maybeStart() {
   if (!cur || started || !ready || introActive) return;
   started = true;
-  if (reduced()) yt.loadVideoById({ videoId: cur.id, startSeconds: resumeAt }); else yt.playVideo();
+  if (reduced()) yt.loadVideoById({ videoId: cur.id, startSeconds: resumeAt });
+  else { try { if (!userMuted) yt.unMute(); } catch {} yt.playVideo(); }
   clearInterval(ticker); ticker = setInterval(tick, 500);
   clearTimeout(stall); stall = setTimeout(() => { if (cur && state !== PLAYING) showMsg('Still loading… is the internet working?'); }, 25000);
 }
@@ -71,18 +73,40 @@ function shortBlurb(text) {
   return first.length > 260 ? first.slice(0, 260).replace(/\s+\S*$/, '') + '…' : first;
 }
 
+// What is read aloud (and shown): a brief description, ending at a sentence if one fits.
+function briefDesc(text) {
+  let s = blurb(text || '').split('\n').map((x) => x.trim()).filter(Boolean).join(' ');
+  s = s.replace(/[*_~]+/g, '').replace(/(\s*,){2,}/g, ',').replace(/\s+,/g, ',').replace(/\s{2,}/g, ' ').trim();
+  if (s.length <= 240) return s;
+  const cut = s.slice(0, 240), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+  return end > 90 ? cut.slice(0, end + 1) : cut.replace(/\s+\S*$/, '').replace(/[,;:]$/, '') + '.';
+}
+const spokenTitle = (t, ch) => {
+  let parts = t.split(/\s*\|\s*/).filter(Boolean);
+  const last = (parts[parts.length - 1] || '').toLowerCase();
+  if (parts.length > 1 && last && ch.toLowerCase().includes(last)) parts.pop();   // "… | Bluey" would repeat the channel name
+  return parts.join(', ').replace(/\s+[-–—]\s+/g, ', ').replace(/&/g, 'and');
+};
+
 async function runIntro(v) {
   const run = ++introRun, el = $('intro');
   introActive = true;
   const alive = () => run === introRun && introActive;
-  const chars = Array.from(title(v.title));
+  const t0 = Date.now();
+  const nm = title(v.title), chName = title(v.ch ? v.ch.title : v.chTitle);
+  const brief = briefDesc(v.description);
+  const script = `You're now watching ${spokenTitle(nm, chName)}${chName ? ', by ' + chName.replace(/\s+[-–—]\s+/g, ', ') : ''}. ${brief}${resumeAt ? " We'll pick up where you left off." : ''}`.replace(/\s+/g, ' ');
+  const chars = Array.from(nm);
   const typed = $('tt'), ghost = $('tg');
   typed.textContent = ''; ghost.textContent = chars.join('');          // the unwritten part is invisible but holds its space
-  $('introMeta').textContent = [title(v.ch ? v.ch.title : v.chTitle), v.published && longDate(v.published), fmtLen(S.mem.lengths[v.id] || (S.mem.watched[v.id] && S.mem.watched[v.id].d))].filter(Boolean).join('   ·   ')
-    + (resumeAt ? (v ? '\nContinuing from ' + fmtTime(resumeAt) : '') : '');
-  $('introDesc').textContent = shortBlurb(v.description);
+  $('introMeta').textContent = [chName, v.published && longDate(v.published), fmtLen(S.mem.lengths[v.id] || (S.mem.watched[v.id] && S.mem.watched[v.id].d))].filter(Boolean).join('   ·   ')
+    + (resumeAt ? '\nContinuing from ' + fmtTime(resumeAt) : '');
+  $('introDesc').textContent = brief;
   el.className = ''; el.hidden = false; void el.offsetWidth; el.classList.add('i-show');
-  await sleep(1000); if (!alive()) return;
+  await sleep(700); if (!alive()) return;
+  const n = S.mem.narration || {};
+  if (n.on !== false && speechSupported()) narr = speak(script, { voiceName: n.voice, rate: n.rate || 0.9 });
+  await sleep(300); if (!alive()) return;
   const per = Math.max(30, Math.min(70, 2800 / Math.max(chars.length, 1)));
   for (let i = 1; i <= chars.length; i++) {
     typed.textContent = chars.slice(0, i).join(''); ghost.textContent = chars.slice(i).join('');
@@ -91,13 +115,18 @@ async function runIntro(v) {
   await sleep(450); if (!alive()) return;
   el.classList.add('i-rule'); await sleep(900); if (!alive()) return;
   el.classList.add('i-meta'); await sleep(1100); if (!alive()) return;
-  el.classList.add('i-desc'); await sleep(2600); if (!alive()) return;
+  el.classList.add('i-desc');
+  // The card stays until everything has been read out AND at least 10 seconds have passed, whichever is longer.
+  while (alive() && (Date.now() - t0 < 10000 || (narr && !narr.finished))) await sleep(120);
+  if (!alive()) return;
+  if (narr) { await sleep(900); if (!alive()) return; }
   endIntro();
 }
 
 function endIntro(immediate) {
   if (!introActive && $('intro').hidden) return;
   introRun++; introActive = false;
+  if (narr) { narr.cancel(); narr = null; }
   const el = $('intro');
   if (immediate || reduced()) { el.hidden = true; el.className = ''; }
   else { el.classList.add('i-out'); setTimeout(() => { if (!introActive) { el.hidden = true; el.className = ''; } }, 1100); }
@@ -108,6 +137,7 @@ export function closePlayer(reason = 'back') {
   const p = $('player');
   if (closing || p.hidden) return;
   closing = true; introRun++; introActive = false;
+  if (narr) { narr.cancel(); narr = null; }
   clearInterval(ticker); clearTimeout(stall);
   try { if (yt && yt.stopVideo) yt.stopVideo(); } catch {}
   saveProgress(true);
@@ -125,6 +155,8 @@ function showToast(t) { const m = $('pmsg'); m.textContent = t; m.hidden = false
 
 function onState(e) {
   state = e.data;
+  // Safety net: nothing may play while the title card is still being read.
+  if (state === PLAYING && (introActive || !started)) { try { yt.pauseVideo(); } catch {} return; }
   const p = $('player'), playing = state === PLAYING || state === BUFFERING;
   p.classList.toggle('paused', !playing && state !== UNSTARTED);
   $('cPlay').textContent = playing ? '⏸' : '▶';
@@ -203,7 +235,7 @@ function toggleCC() {
 }
 
 export function initPlayerControls() {
-  $('intro').addEventListener('click', () => endIntro());
+  $('introSkip').addEventListener('click', (e) => { e.stopPropagation(); endIntro(); });
   $('glass').addEventListener('click', () => { toggle(); bumpUI(); });
   $('coverPlay').addEventListener('click', () => { toggle(); bumpUI(); });
   $('player').addEventListener('mousemove', bumpUI);
@@ -212,7 +244,7 @@ export function initPlayerControls() {
   $('cPlay').addEventListener('click', () => { toggle(); bumpUI(); });
   $('cBack10').addEventListener('click', () => { skip(-10); bumpUI(); });
   $('cFwd10').addEventListener('click', () => { skip(10); bumpUI(); });
-  $('cMute').addEventListener('click', () => { if (!yt) return; if (yt.isMuted()) { yt.unMute(); $('cMute').textContent = '🔊'; } else { yt.mute(); $('cMute').textContent = '🔇'; } });
+  $('cMute').addEventListener('click', () => { if (!yt) return; if (yt.isMuted()) { userMuted = false; yt.unMute(); $('cMute').textContent = '🔊'; } else { userMuted = true; yt.mute(); $('cMute').textContent = '🔇'; } });
   $('cVol').addEventListener('input', (e) => { if (!yt) return; yt.setVolume(+e.target.value); if (yt.isMuted()) { yt.unMute(); $('cMute').textContent = '🔊'; } });
   $('cFull').addEventListener('click', () => { document.fullscreenElement ? document.exitFullscreen() : $('player').requestFullscreen && $('player').requestFullscreen().catch(() => {}); });
   $('cCC').addEventListener('click', () => { toggleCC(); bumpUI(); });

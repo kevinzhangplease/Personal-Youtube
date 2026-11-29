@@ -43,7 +43,7 @@ export function title(s) {
 
 // Descriptions: SHOUTED words are calmed to a capital letter plus lowercase (names stay recognisable).
 export function blurb(s) {
-  return plain(s).replace(/[A-Za-z][A-Za-z'’]*/g, (w) => {
+  return plain(s).replace(/[*_~]+/g, '').replace(/(\s*,){2,}/g, ',').replace(/\s+,/g, ',').replace(/[ \t]{2,}/g, ' ').replace(/[A-Za-z][A-Za-z'’]*/g, (w) => {
     const core = w.replace(/['’]/g, '');
     return core.length >= 4 && core === core.toUpperCase() && !ACRO.has(core) ? w[0] + w.slice(1).toLowerCase() : w;
   });

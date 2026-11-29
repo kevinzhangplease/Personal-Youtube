@@ -145,7 +145,14 @@ var ok=['paper','sage','sky','evening','midnight'];document.documentElement.data
     </div>
 
     <div id="paneSettings" hidden>
-      <h2 class="first">Daily time limit</h2>
+      <h2 class="first">Voice narration</h2>
+      <p class="muted">Before each video, a calm voice reads out the title, the channel and a short description. It uses the voices built into this computer, so it works offline and sends nothing anywhere. Set per device.</p>
+      <div class="row2"><button id="narrOn" class="quiet" aria-pressed="true">Narration: On</button><button id="narrTest" class="quiet">Hear a sample</button></div>
+      <div class="row2" style="margin-top:var(--s2)"><label for="narrVoice" class="muted">Voice</label><select id="narrVoice" aria-label="Narration voice"></select></div>
+      <div class="row2" style="margin-top:var(--s2)"><span class="muted">Pace</span><div class="seg" id="narrRate" role="group" aria-label="Narration pace"><button data-rate="0.8">Slow</button><button data-rate="0.9">Calm</button><button data-rate="1">Normal</button></div></div>
+      <p id="narrNote" class="narr-note" hidden></p>
+
+      <h2>Daily time limit</h2>
       <div class="row2">
         <input id="limit" type="number" min="0" max="1440" step="5" style="max-width:8rem"> <span>minutes per day (0 = no limit)</span>
       </div>

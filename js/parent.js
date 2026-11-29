@@ -1,6 +1,7 @@
 // Parent area: PIN, adding channels, categories, bookmarks, limits.
 import { $, h, thumbFallback, title, blurb } from './ui.js';
 import { S, api, save, loadFeeds, saveLocal } from './store.js';
+import { speak, supported, englishVoices, pickVoice } from './narrator.js';
 
 let pinThen = null, pinMode = 'verify', idleTimer = 0;
 const cb = { changed: () => {}, locked: () => {}, theme: () => {} };
@@ -31,8 +32,24 @@ export function openManage() {
   renderManage();
 }
 
+async function renderNarration() {
+  const n = S.mem.narration;
+  $('narrOn').setAttribute('aria-pressed', String(n.on)); $('narrOn').textContent = 'Narration: ' + (n.on ? 'On' : 'Off');
+  document.querySelectorAll('#narrRate button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.rate === n.rate)));
+  const note = $('narrNote');
+  if (!supported()) { note.hidden = false; note.textContent = "This browser can't read aloud, so the title card will stay silent."; return; }
+  const vs = await englishVoices(), sel = $('narrVoice'); sel.replaceChildren();
+  const best = pickVoice(vs, '');
+  const auto = document.createElement('option'); auto.value = ''; auto.textContent = 'Automatic' + (best ? ' (' + best.name + ')' : ''); sel.append(auto);
+  for (const v of vs) { const o = document.createElement('option'); o.value = v.name; o.textContent = v.name + ' — ' + v.lang; sel.append(o); }
+  sel.value = n.voice && vs.some((v) => v.name === n.voice) ? n.voice : '';
+  note.hidden = vs.length > 0; if (!vs.length) note.textContent = 'No English voices were found on this device, so the default voice will be used.';
+}
+let sample = null;
+
 function showPane(name) {
   $('paneLibrary').hidden = name !== 'library'; $('paneSettings').hidden = name !== 'settings';
+  if (name === 'settings') renderNarration();
   document.querySelectorAll('.ptabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.pane === name)));
 }
 
@@ -139,6 +156,10 @@ export function initParent() {
     e.preventDefault(); const n = $('catName').value.trim(); if (!n) return;
     S.cfg.categories.push({ id: 'c' + Math.random().toString(36).slice(2, 8), name: n }); $('catName').value = ''; doSave().then(renderManage);
   });
+  $('narrOn').addEventListener('click', () => { S.mem.narration.on = !S.mem.narration.on; saveLocal(); renderNarration(); });
+  $('narrVoice').addEventListener('change', (e) => { S.mem.narration.voice = e.target.value; saveLocal(); });
+  document.querySelectorAll('#narrRate button').forEach((b) => b.addEventListener('click', () => { S.mem.narration.rate = +b.dataset.rate; saveLocal(); renderNarration(); }));
+  $('narrTest').addEventListener('click', () => { if (sample) sample.cancel(); sample = speak("Hello! You're now watching a story about a friendly little dog, by your favourite channel. I hope you enjoy it.", { voiceName: S.mem.narration.voice, rate: S.mem.narration.rate }); });
   $('limit').addEventListener('change', () => { S.cfg.dailyMinutes = Math.max(0, Math.round(+$('limit').value || 0)); doSave(); });
   $('resetToday').addEventListener('click', () => { S.mem.usage = { date: S.mem.usage.date, secs: 0, extraMins: 0 }; saveLocal(); renderManage(); });
   document.querySelectorAll('.ptabs button').forEach((b) => b.addEventListener('click', () => showPane(b.dataset.pane)));
