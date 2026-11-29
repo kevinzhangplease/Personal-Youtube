@@ -42,7 +42,8 @@ async function channelFromPath(path) {
   if (!id) return null;
   const title = (html.match(/<meta property="og:title" content="([^"]*)"/) || [])[1] || '';
   const avatar = (html.match(/<meta property="og:image" content="([^"]*)"/) || [])[1] || '';
-  return { kind: 'channel', channelId: id, title: decode(title), avatar: decode(avatar) };
+  const description = (html.match(/<meta property="og:description" content="([^"]*)"/) || [])[1] || '';
+  return { kind: 'channel', channelId: id, title: decode(title), avatar: decode(avatar), description: decode(description).replace(/https?:\/\/\S+/g, '').trim().slice(0, 300) };
 }
 
 module.exports = async (req, res) => {

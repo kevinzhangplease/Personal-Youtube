@@ -1,0 +1,147 @@
+// Parent area: PIN, adding channels, categories, bookmarks, limits.
+import { $, h, thumbFallback } from './ui.js';
+import { S, api, save, loadFeeds, saveLocal, getTheme, setTheme } from './store.js';
+
+let pinThen = null, pinMode = 'verify', idleTimer = 0;
+const cb = { changed: () => {}, locked: () => {}, theme: () => {} };
+export const setParentHooks = (o) => Object.assign(cb, o);
+
+const setSaved = (t, bad) => { const s = $('saved'); s.textContent = t; s.style.color = bad ? 'var(--err)' : ''; };
+const doSave = (extra) => save(extra, setSaved);
+
+/* ---------- PIN ---------- */
+export function askPin(then) {
+  if (!S.cfg.pinRequired) { if (!S.pin) { S.pin = '-'; armIdle(); cb.changed(); } return then(); }  // PIN switched off
+  if (S.pin) return then();
+  pinThen = then; pinMode = S.cfg.hasPin ? 'verify' : 'setup';
+  $('pinTitle').textContent = pinMode === 'setup' ? 'Create a parent PIN' : 'Parent PIN';
+  $('pinHelp').textContent = pinMode === 'setup' ? 'Choose 4–8 digits. You will need it to add channels or change settings.' : '';
+  $('pin1').value = ''; $('pin2').value = ''; $('pin2').hidden = pinMode !== 'setup'; $('pinErr').textContent = '';
+  $('pinDlg').hidden = false; $('pin1').focus();
+}
+export function lockParent() { S.pin = ''; $('parent').hidden = true; clearTimeout(idleTimer); cb.locked(); }
+function armIdle() { clearTimeout(idleTimer); if (S.pin) idleTimer = setTimeout(lockParent, 10 * 60 * 1000); }
+
+/* ---------- the panel ---------- */
+export function openManage() {
+  $('parent').hidden = false; $('addResult').replaceChildren(); $('addQ').value = '';
+  $('limit').value = S.cfg.dailyMinutes || 0;
+  $('pinSection').hidden = !S.cfg.pinRequired;
+  $('themePref').value = getTheme();
+  renderManage();
+}
+
+function renderManage() {
+  const cfg = S.cfg;
+  const list = $('chList'); list.replaceChildren();
+  if (!cfg.channels.length) list.append(h('p', { class: 'muted' }, 'No channels yet — paste a link above.'));
+  const catSelect = (c) => {
+    const sel = h('select', { 'aria-label': 'Category' }, h('option', { value: '' }, '(no category)'), ...cfg.categories.map((k) => h('option', { value: k.id }, k.name)));
+    sel.value = cfg.categories.some((k) => k.id === c.categoryId) ? c.categoryId : '';
+    sel.addEventListener('change', () => { c.categoryId = sel.value; doSave().then(renderManage); });
+    return sel;
+  };
+  for (const c of cfg.channels) {
+    list.append(h('div', { class: 'item' },
+      c.avatar ? h('img', { src: c.avatar, alt: '' }) : null,
+      h('div', { class: 'name', text: c.title }), catSelect(c),
+      h('button', { class: 'quiet danger', onclick: () => { if (confirm('Remove ' + c.title + '?')) { cfg.channels = cfg.channels.filter((x) => x !== c); delete S.feeds[c.id]; doSave().then(renderManage); } } }, 'Remove')));
+  }
+  const cl = $('catList'); cl.replaceChildren();
+  cfg.categories.forEach((c, i) => {
+    const inp = h('input', { type: 'text', value: c.name, maxlength: '40', 'aria-label': 'Category name' });
+    inp.addEventListener('change', () => { c.name = inp.value.trim() || c.name; inp.value = c.name; doSave(); });
+    const mv = (d) => () => { const j = i + d; if (j < 0 || j >= cfg.categories.length) return; [cfg.categories[i], cfg.categories[j]] = [cfg.categories[j], cfg.categories[i]]; doSave().then(renderManage); };
+    cl.append(h('div', { class: 'item' }, inp,
+      h('button', { class: 'quiet', title: 'Move up', onclick: mv(-1) }, '↑'), h('button', { class: 'quiet', title: 'Move down', onclick: mv(1) }, '↓'),
+      h('button', { class: 'quiet danger', onclick: () => { if (confirm('Delete category "' + c.name + '"? Its channels stay, but become uncategorised.')) { cfg.categories.splice(i, 1); cfg.channels.forEach((x) => { if (x.categoryId === c.id) x.categoryId = ''; }); doSave().then(renderManage); } } }, 'Delete')));
+  });
+  if (!cfg.categories.length) cl.append(h('p', { class: 'muted' }, 'No categories yet (for example: Stories, Science, Music).'));
+  const fl = $('favList'); fl.replaceChildren();
+  if (!cfg.favourites.length) fl.append(h('p', { class: 'muted' }, 'None. Paste a video link above, or press Bookmark on a video page while parent mode is on.'));
+  for (const f of cfg.favourites.slice().reverse()) {
+    fl.append(h('div', { class: 'item' }, h('img', { class: 'sq', src: thumbFallback(f.videoId), alt: '' }), h('div', { class: 'name', text: f.title + (f.channelTitle ? ' — ' + f.channelTitle : '') }),
+      h('button', { class: 'quiet danger', onclick: () => { cfg.favourites = cfg.favourites.filter((x) => x.videoId !== f.videoId); doSave().then(renderManage); } }, 'Remove')));
+  }
+  const used = Math.round(S.mem.usage.secs / 60);
+  $('usage').textContent = 'Watched today on this device: ' + used + ' min' + (S.mem.usage.extraMins ? ' (+' + S.mem.usage.extraMins + ' min bonus granted)' : '') + '.';
+}
+
+export function initParent() {
+  $('pinCancel').addEventListener('click', () => { $('pinDlg').hidden = true; pinThen = null; });
+  $('pinForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const p1 = $('pin1').value, err = $('pinErr'); err.textContent = '';
+    try {
+      if (pinMode === 'setup') {
+        if (!/^\d{4,8}$/.test(p1)) return void (err.textContent = 'Use 4 to 8 digits.');
+        if (p1 !== $('pin2').value) return void (err.textContent = "The PINs don't match.");
+        await api('/api/config?action=setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: p1 }) });
+        S.cfg.hasPin = true;
+      } else {
+        await api('/api/config?action=verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: p1 }) });
+      }
+      S.pin = p1; $('pinDlg').hidden = true; armIdle(); cb.changed();
+      const f = pinThen; pinThen = null; if (f) f();
+    } catch (ex) { err.textContent = ex.status === 401 ? 'Wrong PIN.' : ex.message; $('pin1').select(); }
+  });
+  ['mousemove', 'keydown', 'click', 'touchstart'].forEach((ev) => document.addEventListener(ev, () => { if (S.pin) armIdle(); }, { passive: true }));
+
+  $('addForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const q = $('addQ').value.trim(), out = $('addResult'); if (!q) return;
+    const cfg = S.cfg;
+    out.replaceChildren(h('p', { class: 'muted' }, 'Looking up…'));
+    try {
+      const r = await api('/api/resolve?q=' + encodeURIComponent(q));
+      if (r.kind === 'video') {
+        out.replaceChildren(h('div', { class: 'result' },
+          h('div', { class: 'item' }, h('img', { class: 'sq', src: thumbFallback(r.videoId), alt: '' }), h('div', { class: 'name', text: r.title + ' — ' + r.channelTitle })),
+          h('button', { class: 'btn', onclick: async () => {
+            if (!cfg.favourites.some((f) => f.videoId === r.videoId)) cfg.favourites.push({ videoId: r.videoId, title: r.title, channelTitle: r.channelTitle });
+            await doSave(); out.replaceChildren(h('p', {}, '★ Bookmarked.')); $('addQ').value = ''; renderManage();
+          } }, '★ Bookmark this video')));
+        return;
+      }
+      if (cfg.channels.some((c) => c.id === r.channelId)) { out.replaceChildren(h('p', {}, r.title + ' is already added.')); return; }
+      const sel = h('select', { 'aria-label': 'Category' }, h('option', { value: '' }, '(no category)'), ...cfg.categories.map((k) => h('option', { value: k.id }, k.name)), h('option', { value: '__new' }, '+ New category…'));
+      if (cfg.categories.length) sel.value = cfg.categories[0].id;
+      out.replaceChildren(h('div', { class: 'result' },
+        h('div', { class: 'item' }, r.avatar ? h('img', { src: r.avatar, alt: '' }) : null, h('div', { class: 'name', text: r.title })),
+        r.description ? h('p', { class: 'muted', text: r.description }) : null,
+        h('div', { class: 'row2' }, h('span', {}, 'Category:'), sel,
+          h('button', { class: 'btn', onclick: async () => {
+            let catId = sel.value;
+            if (catId === '__new') {
+              const name = (prompt('Name for the new category?') || '').trim(); if (!name) return;
+              catId = 'c' + Math.random().toString(36).slice(2, 8); cfg.categories.push({ id: catId, name });
+            }
+            cfg.channels.push({ id: r.channelId, title: r.title, avatar: r.avatar, description: r.description || '', categoryId: catId });
+            await doSave();
+            try { const j = await api('/api/feed?ids=' + r.channelId); Object.assign(S.feeds, j.feeds); } catch {}
+            out.replaceChildren(h('p', {}, '✓ Added ' + r.title + '.')); $('addQ').value = ''; renderManage();
+          } }, 'Add channel'))));
+    } catch (ex) { out.replaceChildren(h('p', { class: 'err', text: ex.message })); }
+  });
+  $('refreshInfo').addEventListener('click', async () => {
+    setSaved('Refreshing…');
+    for (const c of S.cfg.channels) {
+      try { const r = await api('/api/resolve?q=' + c.id); if (r.channelId === c.id) { c.description = r.description || c.description || ''; if (r.avatar) c.avatar = r.avatar; } } catch {}
+    }
+    await doSave(); renderManage();
+  });
+  $('catForm').addEventListener('submit', (e) => {
+    e.preventDefault(); const n = $('catName').value.trim(); if (!n) return;
+    S.cfg.categories.push({ id: 'c' + Math.random().toString(36).slice(2, 8), name: n }); $('catName').value = ''; doSave().then(renderManage);
+  });
+  $('limit').addEventListener('change', () => { S.cfg.dailyMinutes = Math.max(0, Math.round(+$('limit').value || 0)); doSave(); });
+  $('resetToday').addEventListener('click', () => { S.mem.usage = { date: S.mem.usage.date, secs: 0, extraMins: 0 }; saveLocal(); renderManage(); });
+  $('themePref').addEventListener('change', () => { setTheme($('themePref').value); cb.theme(); });
+  $('newPinForm').addEventListener('submit', async (e) => {
+    e.preventDefault(); const n = $('newPin').value;
+    if (!/^\d{4,8}$/.test(n)) return setSaved('New PIN must be 4–8 digits.', true);
+    await doSave({ newPin: n }); S.pin = n; $('newPin').value = ''; setSaved('PIN changed ✓');
+  });
+  $('pDone').addEventListener('click', async () => { $('parent').hidden = true; await loadFeeds(); cb.changed(); });
+  $('pLock').addEventListener('click', lockParent);
+}

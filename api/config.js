@@ -46,6 +46,7 @@ function clean(body, old) {
       id: c.id,
       title: str(c.title, 100),
       avatar: /^https:\/\//.test(c.avatar || '') ? str(c.avatar, 500) : '',
+      description: str(c.description, 300),
       categoryId: catIds.has(c.categoryId) ? c.categoryId : '',
     });
   }
@@ -54,7 +55,7 @@ function clean(body, old) {
   for (const f of (Array.isArray(body.favourites) ? body.favourites : []).slice(0, 500)) {
     if (!VID_ID.test(f.videoId || '') || seenV.has(f.videoId)) continue;
     seenV.add(f.videoId);
-    favourites.push({ videoId: f.videoId, title: str(f.title, 200), channelTitle: str(f.channelTitle, 100) });
+    favourites.push({ videoId: f.videoId, title: str(f.title, 200), channelTitle: str(f.channelTitle, 100), description: str(f.description, 600), published: str(f.published, 40) });
   }
   const dm = Math.round(Number(body.dailyMinutes));
   return {

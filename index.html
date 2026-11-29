@@ -7,21 +7,27 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Kids Videos</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Crect%20x='4'%20y='20'%20width='92'%20height='60'%20rx='18'%20fill='%23D97757'/%3E%3Cpath%20d='M41%2036l25%2014-25%2014z'%20fill='white'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Fraunces:opsz,wght@9..144,400;9..144,600&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
 <header id="top">
-  <nav id="tabs" aria-label="Categories"></nav>
+  <nav id="nav" aria-label="Main">
+    <a href="#/" data-route="today">Today</a>
+    <a href="#/library" data-route="library">Library</a>
+    <a href="#/bookmarks" data-route="bookmarks" id="navBookmarks" hidden>Bookmarks</a>
+  </nav>
   <div id="topright">
-    <button id="btnHide" class="pill" title="Hide videos already watched" aria-pressed="false">Hide watched</button>
-    <button id="btnManage" class="pill" hidden>Manage</button>
-    <button id="btnLock" class="pill icon" title="Parent area" aria-label="Parent area">🔒</button>
+    <span id="clock" aria-label="Time"></span>
+    <button id="btnManage" class="quiet" hidden>Manage</button>
+    <button id="btnLock" class="quiet" title="Parent area" aria-label="Parent area">🔒</button>
   </div>
 </header>
 
-<main id="grid" aria-live="polite"></main>
-<div id="message" hidden></div>
+<main id="view" class="book" aria-live="polite"></main>
 
 <!-- Player -->
 <section id="player" hidden>
@@ -29,7 +35,7 @@
   <div id="cover"><div id="coverImg"></div><button id="coverPlay" aria-label="Play">▶</button></div>
   <div id="glass"></div>
   <div id="pmsg" hidden></div>
-  <button id="pBack" class="pill big">← Back</button>
+  <button id="pBack" class="pbtn">← Back</button>
   <div id="controls">
     <div id="title"></div>
     <div id="seek"><div id="seekFill"></div></div>
@@ -46,63 +52,77 @@
   </div>
 </section>
 
-<!-- Time's up -->
-<section id="timeup" hidden>
-  <div class="card center">
-    <div class="moon">🌙</div>
-    <h1>All done for today</h1>
-    <p>See you tomorrow!</p>
-    <button id="tuParent" class="pill">Parent</button>
+<!-- End of a video -->
+<section id="endcard" class="screen" hidden>
+  <div class="screen-inner">
+    <p class="eyebrow">That’s the end</p>
+    <h1>Well watched.</h1>
+    <p id="endTitle" class="muted"></p>
+    <a href="#/" id="endBack" class="btn">Back to today</a>
+  </div>
+</section>
+
+<!-- Library resting (limit reached) -->
+<section id="closed" class="screen" hidden>
+  <div class="screen-inner">
+    <p class="eyebrow">For today</p>
+    <h1>The library is resting.</h1>
+    <p class="muted">That’s enough for today. See you tomorrow.</p>
+    <button id="tuParent" class="quiet">Parent</button>
   </div>
 </section>
 
 <!-- PIN dialog -->
 <section id="pinDlg" class="modal" hidden>
-  <form class="card center" id="pinForm" autocomplete="off">
+  <form class="sheet center" id="pinForm" autocomplete="off">
     <h2 id="pinTitle">Parent PIN</h2>
     <p id="pinHelp" class="muted"></p>
     <input id="pin1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="PIN" autocomplete="off">
     <input id="pin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="Repeat PIN" autocomplete="off" hidden>
     <div id="pinErr" class="err"></div>
-    <div class="btns"><button type="button" id="pinCancel" class="pill">Cancel</button><button type="submit" class="pill primary">OK</button></div>
+    <div class="btns"><button type="button" id="pinCancel" class="quiet">Cancel</button><button type="submit" class="btn">OK</button></div>
   </form>
 </section>
 
-<!-- Parent panel -->
+<!-- Parent area -->
 <section id="parent" class="modal scroll" hidden>
   <div class="panel">
-    <div class="panelhead"><h1>Parent area</h1><div><button id="pLock" class="pill">Lock</button> <button id="pDone" class="pill primary">Done</button></div></div>
+    <div class="panelhead"><h1>Parent area</h1><div><button id="pLock" class="quiet">Lock</button> <button id="pDone" class="btn">Done</button></div></div>
     <div id="saved" class="muted" aria-live="polite"></div>
 
-    <h2>Add a channel or favourite video</h2>
-    <form id="addForm" class="row">
+    <h2>Add a channel or a bookmarked video</h2>
+    <form id="addForm" class="row2">
       <input id="addQ" type="text" placeholder="Paste a channel link, @handle, or a video link" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <button class="pill primary" type="submit">Look up</button>
+      <button class="btn" type="submit">Look up</button>
     </form>
     <div id="addResult"></div>
 
     <h2>Channels</h2>
     <div id="chList"></div>
+    <button id="refreshInfo" class="quiet">Refresh channel descriptions</button>
 
     <h2>Categories</h2>
     <div id="catList"></div>
-    <form id="catForm" class="row"><input id="catName" type="text" placeholder="New category name" maxlength="40"><button class="pill" type="submit">Add category</button></form>
+    <form id="catForm" class="row2"><input id="catName" type="text" placeholder="New category name" maxlength="40"><button class="quiet" type="submit">Add category</button></form>
 
-    <h2>Favourite videos</h2>
+    <h2>Bookmarked videos</h2>
     <div id="favList"></div>
 
     <h2>Daily time limit</h2>
-    <div class="row">
+    <div class="row2">
       <input id="limit" type="number" min="0" max="1440" step="5" style="max-width:8rem"> <span>minutes per day (0 = no limit)</span>
     </div>
     <p class="muted" id="usage"></p>
-    <button id="resetToday" class="pill">Reset today's time</button>
+    <button id="resetToday" class="quiet">Reset today’s time</button>
+
+    <h2>Appearance</h2>
+    <div class="row2"><select id="themePref" aria-label="Theme"><option value="auto">Automatic (light by day, dark in the evening)</option><option value="paper">Always light</option><option value="evening">Always dark</option></select></div>
 
     <div id="pinSection"><h2>Change PIN</h2>
-    <form id="newPinForm" class="row"><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="New PIN (4–8 digits)" autocomplete="off"><button class="pill" type="submit">Change PIN</button></form></div>
+    <form id="newPinForm" class="row2"><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="New PIN (4–8 digits)" autocomplete="off"><button class="quiet" type="submit">Change PIN</button></form></div>
   </div>
 </section>
 
-<script src="app.js"></script>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

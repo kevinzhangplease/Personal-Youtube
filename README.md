@@ -13,7 +13,7 @@ A calm YouTube page for the TV: only channels you add, no Shorts, no search, no 
 Keyboard in the player: Space = play/pause, ← → = 10 seconds, ↑ ↓ = volume, F = full screen, Esc/Backspace = back.
 
 ## How it works
-- `index.html`, `styles.css`, `app.js` — the page.
+- `index.html`, `styles.css`, `js/` (modules: screens, player, parent area, shared state) — the page.
 - `api/feed.js` — reads each channel's public "Videos" feed (regular videos only, so Shorts never appear).
 - `api/resolve.js` — turns a pasted link/handle into a channel or video.
 - `api/config.js` + `api/_store.js` — saves the channel list (private Vercel Blob file) and checks the PIN.
