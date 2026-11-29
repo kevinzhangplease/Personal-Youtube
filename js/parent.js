@@ -41,7 +41,7 @@ function renderThemes() {
   const cur = getTheme(), grid = $('themeGrid'); grid.replaceChildren();
   for (const t of THEME_INFO) {
     const sw = t.id === 'auto'
-      ? h('span', { class: 'swatch', style: 'background:linear-gradient(135deg,#F6F1E7 50%,#1C1A17 50%)' }, h('i', { style: 'background:#D97757' }))
+      ? h('span', { class: 'swatch', style: 'background:linear-gradient(135deg,#F6F1E7 50%,#1C1A17 50%)' }, h('i', { style: 'background:#B0502F' }))
       : h('span', { class: 'swatch', style: 'background:' + t.bg + ';color:' + t.ink + ';border-color:' + t.line }, h('b', { text: 'Aa' }), h('i', { style: 'background:' + t.accent }));
     grid.append(h('button', { class: 'theme', role: 'radio', 'aria-checked': String(cur === t.id), title: t.note || '', onclick: () => { setTheme(t.id); cb.theme(); renderThemes(); } }, sw, h('span', { class: 'tname', text: t.name })));
   }

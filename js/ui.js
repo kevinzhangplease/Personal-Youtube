@@ -47,12 +47,15 @@ export function greeting(d = new Date()) {
 }
 export const longDate = (d = new Date()) => d.toLocaleDateString('en-CA', { weekday: 'long', day: 'numeric', month: 'long' });
 
-export const thumbUrl = (id) => 'https://i.ytimg.com/vi/' + id + '/hq720.jpg';
+// Small (320px) images for lists; the big one only on a video's own page.
+export const thumbUrl = (id, large) => 'https://i.ytimg.com/vi/' + id + (large ? '/hq720.jpg' : '/mqdefault.jpg');
 export const thumbFallback = (id) => 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg';
 
-export function thumbImg(id, cls) {
-  const img = h('img', { src: thumbUrl(id), alt: '', loading: 'lazy', class: cls });
-  img.addEventListener('load', () => { if (img.naturalWidth <= 120) img.src = thumbFallback(id); }); // YouTube's tiny placeholder
-  img.addEventListener('error', () => { if (!img.dataset.fb) { img.dataset.fb = 1; img.src = thumbFallback(id); } });
+export function thumbImg(id, large) {
+  const img = h('img', { src: thumbUrl(id, large), alt: '', loading: 'lazy', decoding: 'async', width: large ? 1280 : 320, height: large ? 720 : 180 });
+  if (large) {
+    img.addEventListener('load', () => { if (img.naturalWidth <= 120) img.src = thumbFallback(id); }); // YouTube's tiny placeholder
+    img.addEventListener('error', () => { if (!img.dataset.fb) { img.dataset.fb = 1; img.src = thumbFallback(id); } });
+  }
   return img;
 }

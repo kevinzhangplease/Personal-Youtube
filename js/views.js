@@ -145,7 +145,7 @@ export function renderVideo(id) {
   mount(
     h('a', { class: 'back', href: v.ch ? '#/channel/' + v.ch.id : '#/' }, '← ' + (v.ch ? v.ch.title : 'Today')),
     h('article', { class: 'vpage' },
-      h('div', { class: 'vstill' }, thumbImg(id)),
+      h('div', { class: 'vstill' }, thumbImg(id, true)),
       h('div', { class: 'vinfo' },
         h('h1', { text: v.title }),
         h('p', { class: 'rmeta', text: meta }),
