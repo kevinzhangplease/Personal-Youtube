@@ -233,6 +233,7 @@ input:focus,select:focus{outline:none;border-color:var(--accent)}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 #view{--dx:28px;transition:opacity 520ms ease-out,transform 520ms ease-out}
 #view[data-dir=back]{--dx:-28px}
+#view[data-dir=same]{--dx:0px}
 #view.leaving{opacity:0;transform:translateX(calc(var(--dx) * -1));transition:opacity 280ms ease-in,transform 280ms ease-in}
 #view.pre{opacity:0;transform:translateX(var(--dx));transition:none}
 #view.stagger .rise{animation:rise 700ms ease-out both;animation-delay:calc(var(--i,0) * 90ms + 120ms)}
@@ -289,3 +290,13 @@ html.ready input,html.ready select,html.ready .shead,html.ready .ptabs,html.read
 #narrOn{margin-left:-.75rem}
 
 .book .rdesc{max-width:none}
+
+/* channel sections (Videos / Playlists) */
+.ctabs{display:flex;gap:var(--s4);margin:var(--s4) 0 0;border-bottom:1px solid var(--line)}
+.ctabs a{color:var(--muted);text-decoration:none;font-size:1.05rem;padding:var(--s1) 0 .75rem;border-bottom:2px solid transparent;margin-bottom:-1px}
+.ctabs a:hover{color:var(--ink)}
+.ctabs a[aria-current=page]{color:var(--ink);border-bottom-color:var(--accent)}
+.ctabs + .toolbar,.ctabs + .shelf{margin-top:var(--s3)}
+.chhead + .toolbar{margin-top:var(--s3)}
+.plrow .rthumb{box-shadow:0 calc(var(--s1) * -1) 0 calc(var(--s0) * -1) var(--line)}
+.chhead + .shelf{margin-top:var(--s3)}

@@ -5,6 +5,8 @@ export const S = {
   cfg: { categories: [], channels: [], favourites: [], dailyMinutes: 0, hasPin: false, pinRequired: false },
   feeds: {},        // channelId -> newest videos
   popular: {},      // channelId -> most-watched videos (loaded on demand)
+  playlists: {},    // channelId -> playlists on that channel (loaded on demand)
+  plVideos: {},     // playlistId -> its videos, in playlist order (loaded on demand)
   loaded: false,
   loadFailed: false,
   pin: '',          // non-empty while parent mode is unlocked
@@ -46,6 +48,17 @@ export async function loadPopular(id) {
   return S.popular[id];
 }
 
+export async function loadPlaylists(id) {
+  if (S.playlists[id]) return S.playlists[id];
+  try { const j = await api('/api/playlists?channel=' + id); S.playlists[id] = j.playlists || []; } catch { S.playlists[id] = []; }
+  return S.playlists[id];
+}
+export async function loadPlaylistVideos(pid) {
+  if (S.plVideos[pid]) return S.plVideos[pid];
+  try { const j = await api('/api/feed?playlist=' + pid); S.plVideos[pid] = j.videos || []; } catch { S.plVideos[pid] = []; }
+  return S.plVideos[pid];
+}
+
 let saveChain = Promise.resolve();
 export function save(extra, onStatus = () => {}) {
   onStatus('Saving…');
@@ -85,6 +98,10 @@ export function findVideo(id) {
   for (const c of S.cfg.channels) {
     const v = (S.feeds[c.id] || []).find((x) => x.id === id) || (S.popular[c.id] || []).find((x) => x.id === id);
     if (v) return { ...v, ch: c };
+  }
+  for (const vids of Object.values(S.plVideos)) {
+    const v = vids.find((x) => x.id === id);
+    if (v) return { ...v, ch: channelById(v.channelId) || null, chTitle: v.author };
   }
   const f = S.cfg.favourites.find((x) => x.videoId === id);
   if (f) return { id, title: f.title, description: f.description || '', published: f.published || '', chTitle: f.channelTitle, ch: null };

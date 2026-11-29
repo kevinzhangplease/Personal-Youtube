@@ -1,5 +1,5 @@
 // The locked-down player: YouTube's own player underneath, our own glass and controls on top.
-import { $, fmtTime, fmtLen, thumbUrl, title, blurb } from './ui.js';
+import { $, fmtTime, fmtLen, thumbUrl, title, blurb, brief } from './ui.js';
 import { S, saveLocal, limitSecs, overLimit } from './store.js';
 import { speak, supported as speechSupported } from './narrator.js';
 
@@ -73,14 +73,8 @@ function shortBlurb(text) {
   return first.length > 260 ? first.slice(0, 260).replace(/\s+\S*$/, '') + '…' : first;
 }
 
-// What is read aloud (and shown): a brief description, ending at a sentence if one fits.
-function briefDesc(text) {
-  let s = blurb(text || '').split('\n').map((x) => x.trim()).filter(Boolean).join(' ');
-  s = s.replace(/[*_~]+/g, '').replace(/(\s*,){2,}/g, ',').replace(/\s+,/g, ',').replace(/\s{2,}/g, ' ').trim();
-  if (s.length <= 240) return s;
-  const cut = s.slice(0, 240), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
-  return end > 90 ? cut.slice(0, end + 1) : cut.replace(/\s+\S*$/, '').replace(/[,;:]$/, '') + '.';
-}
+// What is read aloud (and shown): a brief description.
+const briefDesc = (text) => brief(text, 240).replace(/…$/, '.');
 const spokenTitle = (t, ch) => {
   let parts = t.split(/\s*\|\s*/).filter(Boolean);
   const last = (parts[parts.length - 1] || '').toLowerCase();

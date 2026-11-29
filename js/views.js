@@ -1,6 +1,6 @@
 // The screens: Today, Library, Channel, Video, Bookmarks.
-import { $, h, ago, fmtLen, greeting, longDate, thumbImg, title, blurb } from './ui.js';
-import { S, channelById, categoryName, lengthOf, isBlocked, isDone, findVideo, loadPopular, minutesLeft, saveLocal, save } from './store.js';
+import { $, h, ago, fmtLen, greeting, longDate, thumbImg, title, blurb, brief } from './ui.js';
+import { S, channelById, categoryName, lengthOf, isBlocked, isDone, findVideo, loadPopular, loadPlaylists, loadPlaylistVideos, minutesLeft, saveLocal, save } from './store.js';
 
 const hooks = { rerender: () => {}, play: () => {} };
 export const setHooks = (o) => Object.assign(hooks, o);
@@ -93,19 +93,28 @@ export function renderLibrary() {
 
 /* ---------- Channel ---------- */
 let chSort = 'new';
-export function renderChannel(id) {
+const hereIs = (hash) => location.hash === hash;
+
+function channelHead(c, tab) {
+  const tabs = [['videos', 'Videos', '#/channel/' + c.id], ['playlists', 'Playlists', '#/channel/' + c.id + '/playlists']];
+  return h('header', { class: 'chhead' },
+    h('a', { class: 'back', href: '#/library' }, '← Library'),
+    h('div', { class: 'chtitle' }, c.avatar ? h('img', { class: 'avatar big', src: c.avatar, alt: '' }) : null,
+      h('div', {}, h('h1', { text: title(c.title) }), categoryName(c) ? h('p', { class: 'date', text: categoryName(c) }) : null)),
+    c.description ? h('p', { class: 'lede', text: brief(c.description, 300) }) : null,
+    h('nav', { class: 'ctabs', 'aria-label': 'Channel sections' }, ...tabs.map(([k, label, href]) => h('a', { href, 'aria-current': tab === k ? 'page' : null }, label))));
+}
+
+export function renderChannel(id, tab = 'videos') {
   if (!S.loaded) return loading();
   const c = channelById(id);
   if (!c) return mount(h('div', { class: 'empty' }, h('h1', { text: 'That channel isn’t here.' }), h('a', { class: 'btn', href: '#/library' }, 'Back to the library')));
+  const head = channelHead(c, tab);
+  if (tab === 'playlists') return renderChannelPlaylists(c, head);
   const sorts = [['new', 'Newest'], ['old', 'Oldest'], ['top', 'Most watched']];
   const bar = h('div', { class: 'toolbar' },
     h('div', { class: 'seg', role: 'group', 'aria-label': 'Sort videos' }, ...sorts.map(([k, l]) => h('button', { 'aria-pressed': String(chSort === k), onclick: () => { chSort = k; hooks.rerender(); } }, l))),
     h('button', { class: 'quiet', 'aria-pressed': String(S.mem.hideWatched), onclick: () => { S.mem.hideWatched = !S.mem.hideWatched; saveLocal(); hooks.rerender(); } }, S.mem.hideWatched ? 'Showing unwatched' : 'Hide watched'));
-  const head = h('header', { class: 'chhead' },
-    h('a', { class: 'back', href: '#/library' }, '← Library'),
-    h('div', { class: 'chtitle' }, c.avatar ? h('img', { class: 'avatar big', src: c.avatar, alt: '' }) : null,
-      h('div', {}, h('h1', { text: title(c.title) }), categoryName(c) ? h('p', { class: 'date', text: categoryName(c) }) : null)),
-    c.description ? h('p', { class: 'lede', text: blurb(c.description) }) : null);
 
   let list;
   if (chSort === 'top') {
@@ -123,6 +132,50 @@ export function renderChannel(id) {
   mount(head, bar,
     section('', list.length ? list.map((v) => videoRow({ ...v, ch: c }, { channel: false })) : note('No videos to show.')),
     h('p', { class: 'end', text: chSort === 'top' ? 'These are this channel’s most-watched videos of all time.' : 'These are the channel’s latest videos.' }));
+}
+
+/* ---------- Playlists (on a channel page) ---------- */
+function playlistRow(c, p) {
+  const kind = p.kind === 'series' ? 'Series' : 'Playlist';
+  const meta = [kind, p.count != null ? p.count + (p.count === 1 ? ' video' : ' videos') : ''].filter(Boolean).join(' · ');
+  return h('a', { class: 'row plrow', href: '#/playlist/' + c.id + '/' + p.id },
+    h('div', { class: 'rthumb' }, p.thumb ? thumbImg(p.thumb) : null),
+    h('div', { class: 'rbody' },
+      h('h3', { class: 'rtitle', text: title(p.title) }),
+      h('div', { class: 'rmeta', text: meta })));
+}
+
+function renderChannelPlaylists(c, head) {
+  const here = location.hash;
+  if (!S.playlists[c.id]) {
+    loadPlaylists(c.id).then(() => { if (location.hash === here) hooks.rerender(); });
+    return mount(head, note('Getting the playlists…'));
+  }
+  const pls = S.playlists[c.id];
+  mount(head,
+    section('', pls.length ? pls.map((p) => playlistRow(c, p)) : note('This channel has no playlists.')),
+    pls.length ? h('p', { class: 'end', text: 'These are the playlists on this channel.' }) : null);
+}
+
+export function renderPlaylist(chId, plId) {
+  if (!S.loaded) return loading();
+  const c = channelById(chId);
+  if (!c) return mount(h('div', { class: 'empty' }, h('h1', { text: 'That channel isn’t here.' }), h('a', { class: 'btn', href: '#/library' }, 'Back to the library')));
+  const here = location.hash;
+  if (!S.playlists[chId] || !S.plVideos[plId]) {
+    Promise.all([loadPlaylists(chId), loadPlaylistVideos(plId)]).then(() => { if (location.hash === here) hooks.rerender(); });
+    return mount(h('a', { class: 'back', href: '#/channel/' + chId + '/playlists' }, '← ' + title(c.title) + ' · Playlists'), note('Getting the playlist…'));
+  }
+  const p = S.playlists[chId].find((x) => x.id === plId) || { id: plId, title: 'Playlist', count: null, kind: 'playlist' };
+  const vids = S.plVideos[plId].filter((v) => !isBlocked(v.id) && !(S.mem.hideWatched && isDone(v.id)));
+  const total = p.count || S.plVideos[plId].length;
+  mount(
+    h('header', { class: 'chhead' },
+      h('a', { class: 'back', href: '#/channel/' + chId + '/playlists' }, '← ' + title(c.title) + ' · Playlists'),
+      h('h1', { text: title(p.title) }),
+      h('p', { class: 'date', text: [p.kind === 'series' ? 'Series' : 'Playlist', total ? total + (total === 1 ? ' video' : ' videos') : ''].filter(Boolean).join(' · ') })),
+    section('', vids.length ? vids.map((v) => videoRow({ ...v, ch: channelById(v.channelId) || c, chTitle: v.author }, { channel: false })) : note('No videos to show.')),
+    h('p', { class: 'end', text: total > S.plVideos[plId].length ? 'Showing the first ' + S.plVideos[plId].length + ' of ' + total + ' videos in this playlist.' : 'That’s the end of the playlist.' }));
 }
 
 /* ---------- Video ---------- */

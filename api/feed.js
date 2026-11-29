@@ -25,22 +25,35 @@ function parse(xml) {
     const title = (e.match(/<title>([\s\S]*?)<\/title>/) || [])[1];
     const published = (e.match(/<published>([^<]+)<\/published>/) || [])[1];
     const views = +((e.match(/<media:statistics views="(\d+)"/) || [])[1] || 0);
+    const channelId = (e.match(/<yt:channelId>(UC[\w-]{22})<\/yt:channelId>/) || [])[1] || '';
+    const author = decode((e.match(/<author>\s*<name>([^<]*)<\/name>/) || [])[1] || '');
     const description = tidy((e.match(/<media:description>([\s\S]*?)<\/media:description>/) || [])[1]);
-    if (id && title) out.push({ id, title: decode(title), published, views, description });
+    if (id && title) out.push({ id, title: decode(title), published, views, description, channelId, author });
   }
   return out;
 }
 
-async function one(id, popular) {
-  // UULF = latest regular videos; UUPV = the channel's most-viewed videos of all time
-  const url = 'https://www.youtube.com/feeds/videos.xml?playlist_id=' + (popular ? 'UUPV' : 'UULF') + id.slice(2);
-  const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+async function fetchPlaylist(playlistId) {
+  const r = await fetch('https://www.youtube.com/feeds/videos.xml?playlist_id=' + playlistId, { headers: { 'User-Agent': 'Mozilla/5.0' } });
   if (r.status === 404) return [];
   if (!r.ok) throw new Error('feed ' + r.status);
   return parse(await r.text());
 }
+// UULF = a channel's latest regular videos; UUPV = its most-viewed videos of all time
+const one = (id, popular) => fetchPlaylist((popular ? 'UUPV' : 'UULF') + id.slice(2));
+
+const PL_ID = /^PL[\w-]{6,50}$/;
 
 module.exports = async (req, res) => {
+  const pl = req.query && req.query.playlist;
+  if (pl) {   // one playlist, in playlist order (YouTube's feed gives up to 15)
+    if (!PL_ID.test(pl)) return res.status(400).json({ error: 'Bad playlist id' });
+    try {
+      const videos = await fetchPlaylist(pl);
+      res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=3600');
+      return res.status(200).json({ videos });
+    } catch (e) { return res.status(502).json({ error: 'Could not load that playlist' }); }
+  }
   const ids = String((req.query && (req.query.ids || req.query.id)) || '')
     .split(',').filter(Boolean).slice(0, 60);
   if (!ids.length || !ids.every((i) => CH_ID.test(i))) return res.status(400).json({ error: 'Bad channel id' });

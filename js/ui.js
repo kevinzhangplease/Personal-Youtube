@@ -49,6 +49,15 @@ export function blurb(s) {
   });
 }
 
+// A short passage: tidy, one paragraph, ending at a sentence when one fits.
+export function brief(text, max = 240) {
+  let s = blurb(text || '').split('\n').map((x) => x.trim()).filter(Boolean).join(' ');
+  s = s.replace(/[*_~]+/g, '').replace(/(\s*,){2,}/g, ',').replace(/\s+,/g, ',').replace(/\s{2,}/g, ' ').trim();
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+  return end > max * 0.4 ? cut.slice(0, end + 1) : cut.replace(/\s+\S*$/, '').replace(/[,;:]$/, '') + '…';
+}
+
 export function dayKey() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 
 export function fmtTime(s) {

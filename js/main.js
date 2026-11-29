@@ -1,6 +1,6 @@
 import { $, title, blurb } from './ui.js';
 import { S, api, loadAll, loadLocal, saveLocal, getTheme, overLimit } from './store.js';
-import { renderToday, renderLibrary, renderChannel, renderVideo, renderBookmarks, setHooks } from './views.js';
+import { renderToday, renderLibrary, renderChannel, renderPlaylist, renderVideo, renderBookmarks, setHooks } from './views.js';
 import { openPlayer, closePlayer, initPlayerControls, isOpen } from './player.js';
 import { THEMES } from './themes.js';
 import { initAppearance, isOpen as themeOpen } from './appearance.js';
@@ -16,22 +16,22 @@ function applyTheme() {
 
 /* ---------- routing ---------- */
 function route() {
-  const [, name = '', arg = ''] = location.hash.replace(/^#/, '').split('/');
-  return { name: name || 'today', arg };
+  const [, name = '', arg = '', arg2 = ''] = location.hash.replace(/^#/, '').split('/');
+  return { name: name || 'today', arg, arg2 };
 }
 function render() {
-  const { name, arg } = route();
+  const { name, arg, arg2 } = route();
   document.querySelectorAll('#nav a').forEach((a) => {
-    const on = a.dataset.route === name || (name === 'channel' && a.dataset.route === 'library') || (name === 'video' && a.dataset.route === 'today' && false);
+    const on = a.dataset.route === name || ((name === 'channel' || name === 'playlist') && a.dataset.route === 'library') || (name === 'video' && a.dataset.route === 'today' && false);
     on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   });
   $('navBookmarks').hidden = !S.cfg.favourites.length;
   $('btnManage').hidden = !S.pin; $('btnLock').hidden = !!S.pin;
-  ({ today: renderToday, library: renderLibrary, channel: () => renderChannel(arg), video: () => renderVideo(arg), bookmarks: renderBookmarks }[name] || renderToday)();
+  ({ today: renderToday, library: renderLibrary, channel: () => renderChannel(arg, arg2 === 'playlists' ? 'playlists' : 'videos'), playlist: () => renderPlaylist(arg, arg2), video: () => renderVideo(arg), bookmarks: renderBookmarks }[name] || renderToday)();
   syncClosed();
 }
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const DEPTH = { today: 0, library: 1, bookmarks: 1, channel: 2, video: 3 };
+const DEPTH = { today: 0, library: 1, bookmarks: 1, channel: 2, playlist: 3, video: 4 };
 let lastName = route().name, navToken = 0;
 
 // Lines of the new page appear one after another, like reading down a page.
@@ -46,10 +46,10 @@ function reveal() {
 // Turning a page: the old one slides away and fades, the new one arrives.
 async function turnPage() {
   const token = ++navToken, v = $('view'), { name } = route();
-  const back = (DEPTH[name] ?? 0) < (DEPTH[lastName] ?? 0);
+  const d1 = DEPTH[name] ?? 0, d0 = DEPTH[lastName] ?? 0, back = d1 < d0, same = d1 === d0;
   lastName = name;
   if (reduced()) { render(); window.scrollTo(0, 0); return; }
-  v.dataset.dir = back ? 'back' : 'fwd';
+  v.dataset.dir = same ? 'same' : back ? 'back' : 'fwd';
   v.classList.add('leaving');
   await new Promise((r) => setTimeout(r, 300));
   if (token !== navToken) return;
