@@ -101,10 +101,10 @@ export function briefDesc(text) {
 }
 
 // "Hello everyone, you're now watching [title], by [channel]. [description] Please enjoy the show."
-// (+ "We'll pick up where you left off." when resuming) + a closing thank-you to Ba-Ba and Ma-Ma
+// (+ "We'll pick up where you left off." when resuming) + a closing thank-you to Bah-Bah and Mah-Mah
 export function buildScript({ title, channel, description, resume }) {
   const nm = tidyTitle(title), ch = tidyTitle(channel || '');
   const by = ch ? ', by ' + ch.replace(/\s+[-–—]\s+/g, ', ') : '';
   const desc = briefDesc(description);
-  return `Hello everyone, you're now watching ${spokenTitle(nm, ch)}${by}. ${desc ? desc + ' ' : ''}Please enjoy the show.${resume ? " We'll pick up where you left off." : ''} Lastly, thank you Ba-Ba for making this app, and Ma-Ma for being awesome!`.replace(/\s+/g, ' ');
+  return `Hello everyone, you're now watching ${spokenTitle(nm, ch)}${by}. ${desc ? desc + ' ' : ''}Please enjoy the show.${resume ? " We'll pick up where you left off." : ''} Lastly, thank you Bah-Bah for making this app, and Mah-Mah for being awesome!`.replace(/\s+/g, ' ');
 }
