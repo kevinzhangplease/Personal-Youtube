@@ -30,3 +30,6 @@ Import the repo in Vercel, add a **Blob** store under Storage (set to *Private*)
 ## Limits
 - YouTube's player briefly shows its own title at the start; it can't be clicked.
 - The PIN keeps kids out of settings; it is not a security system. Don't share the web address widely.
+
+## Live site
+Deployed from the `main` branch on Vercel.
