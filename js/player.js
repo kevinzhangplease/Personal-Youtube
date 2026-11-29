@@ -1,7 +1,7 @@
 // The locked-down player: YouTube's own player underneath, our own glass and controls on top.
 import { $, fmtTime, fmtLen, thumbUrl, title, blurb, brief } from './ui.js';
 import { S, saveLocal, limitSecs, overLimit } from './store.js';
-import { speak, supported as speechSupported } from './narrator.js';
+import { speak, supported as speechSupported, buildScript, briefDesc } from './narrator.js';
 
 let yt = null, ytReady = null, cur = null, onClose = () => {};
 let ticker = 0, lastSave = 0, uiTimer = 0, warned = false, state = -1, stall = 0, applied = false;
@@ -73,15 +73,6 @@ function shortBlurb(text) {
   return first.length > 260 ? first.slice(0, 260).replace(/\s+\S*$/, '') + '…' : first;
 }
 
-// What is read aloud (and shown): a brief description.
-const briefDesc = (text) => brief(text, 240).replace(/…$/, '.');
-const spokenTitle = (t, ch) => {
-  let parts = t.split(/\s*\|\s*/).filter(Boolean);
-  const last = (parts[parts.length - 1] || '').toLowerCase();
-  if (parts.length > 1 && last && ch.toLowerCase().includes(last)) parts.pop();   // "… | Bluey" would repeat the channel name
-  return parts.join(', ').replace(/\s+[-–—]\s+/g, ', ').replace(/&/g, 'and');
-};
-
 const MIN_CARD_MS = 20000;   // the card always stays at least this long
 
 async function runIntro(v) {
@@ -91,7 +82,7 @@ async function runIntro(v) {
   const t0 = Date.now();
   const nm = title(v.title), chName = title(v.ch ? v.ch.title : v.chTitle);
   const brief = briefDesc(v.description);
-  const script = `You're now watching ${spokenTitle(nm, chName)}${chName ? ', by ' + chName.replace(/\s+[-–—]\s+/g, ', ') : ''}. ${brief}${resumeAt ? " We'll pick up where you left off." : ''}`.replace(/\s+/g, ' ');
+  const script = buildScript({ title: v.title, channel: v.ch ? v.ch.title : v.chTitle, description: v.description, resume: !!resumeAt });
   const chars = Array.from(nm);
   const typed = $('tt'), ghost = $('tg');
   typed.textContent = ''; ghost.textContent = chars.join('');          // the unwritten part is invisible but holds its space

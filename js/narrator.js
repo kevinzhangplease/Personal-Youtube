@@ -1,3 +1,5 @@
+import { title as tidyTitle, brief } from './ui.js';
+
 // Reads the title card aloud using the browser's built-in speech (free, nothing is sent anywhere).
 // Quality depends on the voices installed on the device (Edge and Chrome on Windows have the most natural ones).
 
@@ -81,4 +83,28 @@ export function speak(text, { voiceName = '', rate = 0.9 } = {}) {
     h.finished = true;
   })();
   return h;
+}
+
+/* ---------- what is said ---------- */
+// The title without a trailing "| Channel" that would only repeat the channel name; "|" becomes a pause.
+function spokenTitle(t, channel) {
+  const parts = t.split(/\s*\|\s*/).filter(Boolean);
+  const last = (parts[parts.length - 1] || '').toLowerCase();
+  if (parts.length > 1 && last && channel.toLowerCase().includes(last)) parts.pop();
+  return parts.join(', ').replace(/\s+[-–—]\s+/g, ', ').replace(/&/g, 'and');
+}
+
+// A brief description, ending at a sentence when one fits, always ending in punctuation.
+export function briefDesc(text) {
+  const b = brief(text, 240).replace(/…$/, '.');
+  return b && !/[.!?]$/.test(b) ? b + '.' : b;
+}
+
+// "Hello everyone, you're now watching [title], by [channel]. [description] Please enjoy the show."
+// (+ "We'll pick up where you left off." when resuming)
+export function buildScript({ title, channel, description, resume }) {
+  const nm = tidyTitle(title), ch = tidyTitle(channel || '');
+  const by = ch ? ', by ' + ch.replace(/\s+[-–—]\s+/g, ', ') : '';
+  const desc = briefDesc(description);
+  return `Hello everyone, you're now watching ${spokenTitle(nm, ch)}${by}. ${desc ? desc + ' ' : ''}Please enjoy the show.${resume ? " We'll pick up where you left off." : ''}`.replace(/\s+/g, ' ');
 }
