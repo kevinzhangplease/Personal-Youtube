@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Kids Videos</title>
+<title>Calm YouTube</title>
 <script>
 // Set the theme before the first paint so there is no flash.
 (function(){try{var p=localStorage.getItem('kidsvideos.theme')||'auto',d=new Date(),m=d.getHours()*60+d.getMinutes(),ev=m>=1050||m<390;
@@ -20,11 +20,18 @@ var ok=['paper','sage','sky','evening','midnight'];document.documentElement.data
 <body>
 
 <header id="top">
+  <a class="brand" href="#/" aria-label="Calm YouTube, home">
+    <svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><rect x="26" y="12" width="62" height="80" rx="8" fill="#F1E4D0"/><rect x="14" y="6" width="66" height="84" rx="8" fill="#D97757"/><rect x="14" y="6" width="13" height="84" rx="6" fill="#BE5F40"/><path d="M43 34l26 16-26 16z" fill="#fff"/></svg>
+    <span>Calm <em>YouTube</em></span>
+  </a>
   <nav id="nav" aria-label="Main">
     <a href="#/" data-route="today">Today</a>
     <a href="#/library" data-route="library">Library</a>
     <a href="#/bookmarks" data-route="bookmarks" id="navBookmarks" hidden>Bookmarks</a>
   </nav>
+  <form id="searchForm" class="search" role="search" autocomplete="off">
+    <input id="searchQ" type="search" placeholder="Search your library" aria-label="Search the library" enterkeyhint="search" spellcheck="false" autocapitalize="off">
+  </form>
   <div id="topright">
     <span id="clock" aria-label="Time"></span>
     <div id="themeWrap">
@@ -162,7 +169,7 @@ var ok=['paper','sage','sky','evening','midnight'];document.documentElement.data
     <div id="paneSettings" hidden>
       <h2 class="first">Voice narration</h2>
       <p class="muted">Before each video, a calm voice reads out the title, the channel and a short description. It uses the voices built into this computer, so it works offline and sends nothing anywhere. Set per device.</p>
-      <div class="row2"><button id="narrOn" class="quiet" aria-pressed="true">Narration: On</button><button id="narrTest" class="quiet">Hear a sample</button></div>
+      <div class="row2"><button id="narrOn" class="switch" type="button" role="switch" aria-checked="true"><span class="track" aria-hidden="true"><i></i></span><span class="lbl">Narration: On</span></button><button id="narrTest" class="quiet">Hear a sample</button></div>
       <div class="row2" style="margin-top:var(--s2)"><label for="narrVoice" class="muted">Voice</label><select id="narrVoice" aria-label="Narration voice"></select></div>
       <div class="row2" style="margin-top:var(--s2)"><span class="muted">Pace</span><div class="seg" id="narrRate" role="group" aria-label="Narration pace"><button data-rate="0.8">Slow</button><button data-rate="0.9">Calm</button><button data-rate="1">Normal</button></div></div>
       <p id="narrNote" class="narr-note" hidden></p>

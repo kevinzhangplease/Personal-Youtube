@@ -3,7 +3,7 @@ import { S, api, loadAll, loadLocal, saveLocal, getTheme, closedState, settings,
 import { nextAfter } from './rules.js';
 import { applyDeviceMode } from './tv.js';
 import { setSettingsHooks } from './settings-ui.js';
-import { renderToday, renderLibrary, renderChannel, renderPlaylist, renderVideo, renderBookmarks, setHooks } from './views.js';
+import { renderToday, renderLibrary, renderChannel, renderPlaylist, renderVideo, renderBookmarks, renderSearch, setHooks } from './views.js';
 import { openPlayer, closePlayer, initPlayerControls, isOpen, playerBack, applyVolumeCap } from './player.js';
 import { THEMES } from './themes.js';
 import { initAppearance, isOpen as themeOpen, closePop } from './appearance.js';
@@ -30,12 +30,14 @@ function render() {
     on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   });
   $('navBookmarks').hidden = !S.cfg.favourites.length;
+  const searchOn = settings().search.on; $('searchForm').hidden = !searchOn;
+  if (name === 'search' && document.activeElement !== $('searchQ')) { try { $('searchQ').value = decodeURIComponent(arg); } catch {} } else if (name !== 'search' && document.activeElement !== $('searchQ')) $('searchQ').value = '';
   $('btnManage').hidden = !S.pin; $('btnLock').hidden = !!S.pin;
-  ({ today: renderToday, library: renderLibrary, channel: () => renderChannel(arg, arg2 === 'playlists' ? 'playlists' : 'videos'), playlist: () => renderPlaylist(arg, arg2), video: () => renderVideo(arg, arg2), bookmarks: renderBookmarks }[name] || renderToday)();
+  ({ today: renderToday, library: renderLibrary, channel: () => renderChannel(arg, arg2 === 'playlists' ? 'playlists' : 'videos'), playlist: () => renderPlaylist(arg, arg2), video: () => renderVideo(arg, arg2), bookmarks: renderBookmarks, search: () => (searchOn ? renderSearch(arg) : renderToday()) }[name] || renderToday)();
   syncClosed();
 }
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const DEPTH = { today: 0, library: 1, bookmarks: 1, channel: 2, playlist: 3, video: 4 };
+const DEPTH = { today: 0, library: 1, bookmarks: 1, search: 1, channel: 2, playlist: 3, video: 4 };
 let lastName = route().name, navToken = 0;
 
 // Lines of the new page appear one after another, like reading down a page.
@@ -140,6 +142,24 @@ window.tvBack = () => {
   return false;   // already home: let the app decide (the TV app exits)
 };
 document.addEventListener('keydown', (e) => { if (e.key === 'GoBack' || e.key === 'BrowserBack') { if (window.tvBack()) e.preventDefault(); } });
+
+/* ---------- search ---------- */
+let searchTimer = 0;
+function goSearch(value) {
+  const q = value.trim();
+  if (!q) { if (route().name === 'search') { history.replaceState(null, '', '#/search/'); render(); } return; }
+  const hash = '#/search/' + encodeURIComponent(q);
+  if (route().name === 'search') { history.replaceState(null, '', hash); const y = window.scrollY; render(); window.scrollTo(0, y); }
+  else location.hash = hash;
+}
+$('searchQ').addEventListener('input', (e) => { clearTimeout(searchTimer); searchTimer = setTimeout(() => goSearch(e.target.value), 250); });
+$('searchForm').addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(searchTimer); goSearch($('searchQ').value); $('searchQ').blur(); });
+$('searchQ').addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('searchQ').value = ''; goSearch(''); $('searchQ').blur(); e.stopPropagation(); } });
+document.addEventListener('keydown', (e) => {   // "/" jumps to the search box
+  if (e.key !== '/' || e.ctrlKey || e.metaKey || /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+  if (isOpen() || !$('parent').hidden || !$('pinDlg').hidden || $('searchForm').hidden) return;
+  e.preventDefault(); $('searchQ').focus();
+});
 
 /* ---------- keyboard: arrows move through the page, Esc goes back ---------- */
 document.addEventListener('keydown', (e) => {

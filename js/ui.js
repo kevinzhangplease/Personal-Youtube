@@ -58,6 +58,13 @@ export function brief(text, max = 240) {
   return end > max * 0.4 ? cut.slice(0, end + 1) : cut.replace(/\s+\S*$/, '').replace(/[,;:]$/, '') + '…';
 }
 
+// An on/off switch: green and slid right when on, grey and slid left when off, with the word beside it.
+export function switchBtn(on, onToggle, label) {
+  return h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': String(!!on), onclick: () => onToggle(!on) },
+    h('span', { class: 'track', 'aria-hidden': 'true' }, h('i')),
+    h('span', { class: 'lbl', text: label != null ? label : on ? 'On' : 'Off' }));
+}
+
 export function dayKey() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 
 export function fmtTime(s) {

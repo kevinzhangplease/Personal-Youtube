@@ -1,5 +1,5 @@
 // The screens: Today, Library, Channel, Video, Bookmarks.
-import { $, h, ago, fmtLen, greeting, longDate, thumbImg, title, blurb, brief } from './ui.js';
+import { $, h, ago, fmtLen, greeting, longDate, thumbImg, title, blurb, brief, switchBtn } from './ui.js';
 import { S, channelById, categoryName, lengthOf, isDone, findVideo, loadPopular, loadPlaylists, loadPlaylistVideos, minutesLeft, saveLocal, save, allowed, settings, showsUsed, showsAllowed, quietStartsSoon } from './store.js';
 import { dots, fmtClock, minutesToQuiet, parseHM } from './rules.js';
 
@@ -15,8 +15,8 @@ const emptyLibrary = () => mount(h('div', { class: 'empty' }, h('h1', { text: 'T
 function statusTag(id) {
   const w = S.mem.watched[id];
   if (!w) return null;
-  if (w.done) return h('span', { class: 'tag', text: 'Watched' });
-  if (w.d && w.t / w.d > 0.05) return h('span', { class: 'tag', text: 'Started' });
+  if (w.done) return h('span', { class: 'tag watched', text: '✓ Watched' });
+  if (w.d && w.t / w.d > 0.05) return h('span', { class: 'tag started', text: 'Started' });
   return null;
 }
 
@@ -130,7 +130,7 @@ export function renderChannel(id, tab = 'videos') {
   const sorts = [['new', 'Newest'], ['old', 'Oldest'], ['top', 'Most watched']];
   const bar = h('div', { class: 'toolbar' },
     h('div', { class: 'seg', role: 'group', 'aria-label': 'Sort videos' }, ...sorts.map(([k, l]) => h('button', { 'aria-pressed': String(chSort === k), onclick: () => { chSort = k; hooks.rerender(); } }, l))),
-    h('button', { class: 'quiet', 'aria-pressed': String(S.mem.hideWatched), onclick: () => { S.mem.hideWatched = !S.mem.hideWatched; saveLocal(); hooks.rerender(); } }, S.mem.hideWatched ? 'Showing unwatched' : 'Hide watched'));
+    switchBtn(S.mem.hideWatched, (on) => { S.mem.hideWatched = on; saveLocal(); hooks.rerender(); }, 'Hide watched'));
 
   let list;
   if (chSort === 'top') {
@@ -248,4 +248,48 @@ export function renderBookmarks() {
   mount(
     h('header', { class: 'hello' }, h('h1', { text: 'Bookmarks' }), h('p', { class: 'date', text: 'Videos a parent saved for you.' })),
     section('', items.length ? items.map((v) => videoRow(v)) : note('Nothing bookmarked yet.')));
+}
+
+/* ---------- Search (only what is in your library) ---------- */
+const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function everyVideo() {
+  const seen = new Map();
+  const add = (x, ch, curated) => { if (!x || seen.has(x.id)) return; const v = { ...x, ch: ch || channelById(x.channelId) || null }; if (allowed(v, { curated })) seen.set(x.id, v); };
+  for (const c of S.cfg.channels) {
+    for (const x of S.feeds[c.id] || []) add(x, c);
+    for (const x of S.popular[c.id] || []) add(x, c);
+  }
+  for (const list of Object.values(S.plVideos)) for (const x of list) add(x);
+  for (const f of [...S.cfg.picks, ...S.cfg.favourites]) add({ id: f.videoId, title: f.title, description: f.description || '', published: f.published || '', chTitle: f.channelTitle }, null, true);
+  return [...seen.values()];
+}
+
+export function runSearch(query) {
+  const tokens = norm(query).split(/\s+/).filter(Boolean);
+  const hit = (hay) => tokens.every((t) => hay.includes(t));
+  const channels = S.cfg.channels.filter((c) => hit(norm(title(c.title) + ' ' + c.description + ' ' + categoryName(c))));
+  const videos = everyVideo().map((v) => {
+    const t = norm(title(v.title)), ch = norm(title(v.ch ? v.ch.title : v.chTitle)), d = norm(blurb(v.description));
+    if (!hit(t + ' ' + ch + ' ' + d)) return null;
+    return { v, score: tokens.every((x) => t.includes(x)) ? 3 : tokens.every((x) => (t + ' ' + ch).includes(x)) ? 2 : 1 };
+  }).filter(Boolean).sort((a, b) => b.score - a.score || byNewest(a.v, b.v)).map((x) => x.v);
+  return { channels, videos };
+}
+
+export function renderSearch(q) {
+  if (!S.loaded) return loading();
+  let query = ''; try { query = decodeURIComponent(q || '').trim(); } catch { query = String(q || ''); }
+  const head = h('header', { class: 'hello' }, h('h1', { text: 'Search' }));
+  if (!query) return mount(head, note('Type in the box at the top to look through your library.'));
+  // The first search also loads each channel's most-watched list, so more of the library can be found.
+  const missing = S.cfg.channels.filter((c) => !S.popular[c.id]);
+  if (missing.length) { const here = location.hash; Promise.all(missing.map((c) => loadPopular(c.id))).then(() => { if (location.hash === here) hooks.rerender(); }); }
+  const { channels, videos } = runSearch(query);
+  const shown = videos.slice(0, 40);
+  head.append(h('p', { class: 'date', text: (videos.length + channels.length ? videos.length + (videos.length === 1 ? ' video' : ' videos') + ' and ' + channels.length + (channels.length === 1 ? ' channel' : ' channels') : 'Nothing found') + ' for “' + query + '”' + (missing.length ? ' — still looking…' : '') }));
+  mount(head,
+    channels.length ? section('Channels', channels.map(channelRow)) : null,
+    shown.length ? section('Videos', shown.map((x) => videoRow(x))) : null,
+    !channels.length && !shown.length && !missing.length ? note('Try a shorter or different word. Search only looks at the channels and videos in this library.') : null,
+    videos.length > shown.length ? h('p', { class: 'end', text: 'Showing the first ' + shown.length + ' of ' + videos.length + ' videos. Try a more specific word.' }) : null);
 }

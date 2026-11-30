@@ -16,7 +16,7 @@ const ROUTES = [['today', '#/'], ['channel-playlists', '#/channel/UCVzLLZkDuFGAE
         const edge = parseFloat(getComputedStyle(document.querySelector('.book')).paddingLeft);
         const left = (el) => { if (!el) return null; if (el.matches('.seg,.chtitle')) return el.getBoundingClientRect().left; const rg = document.createRange(); rg.selectNodeContents(el); const b = rg.getBoundingClientRect(); return el.matches('img,.rthumb,.avatar,.vstill') ? el.getBoundingClientRect().left : b.left; };
         const q = (s) => document.querySelector(s);
-        const out = { edge, nav: left(q('#nav a')), title: left(q('.hello h1, .chtitle')) , back: left(q('.back')), still: left(q('.vstill')), shead: left(q('.shead')), thumb: left(q('.row .rthumb, .row .avatar')), toolbar: left(q('.toolbar > *')), clock: null };
+        const out = { edge, nav: left(q('.brand')), title: left(q('.hello h1, .chtitle')) , back: left(q('.back')), still: left(q('.vstill')), shead: left(q('.shead')), thumb: left(q('.row .rthumb, .row .avatar')), toolbar: left(q('.toolbar > *')), clock: null };
         const row = q('.row'), shead = q('.shead'), shelf = q('.shelf');
         if (row) {
           const cs = getComputedStyle(row), rr = row.getBoundingClientRect(), after = getComputedStyle(row, '::after');

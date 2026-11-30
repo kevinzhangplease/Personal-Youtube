@@ -1,5 +1,5 @@
 // Parent area: the extra Settings sections. Each switch can be turned on or off, and each value adjusted.
-import { $, h } from './ui.js';
+import { $, h, switchBtn } from './ui.js';
 import { S, save, saveLocal, settings } from './store.js';
 import { parseHM, fmtClock } from './rules.js';
 
@@ -16,7 +16,7 @@ function commit(mutate, redraw = false) {
 function device(mutate, redraw = false) { mutate(S.mem.device); saveLocal(); hooks.deviceChanged(); if (redraw) renderSettingsExtra(); }
 
 /* ---------- little building blocks ---------- */
-const onOff = (on, set) => h('button', { class: 'quiet', 'aria-pressed': String(!!on), onclick: () => set(!on) }, on ? 'On' : 'Off');
+const onOff = (on, set) => switchBtn(on, set);
 const row = (label, control, hint) => h('div', { class: 'srow' }, h('div', { class: 'slabel' }, h('div', { text: label }), hint ? h('div', { class: 'muted small', text: hint }) : null), h('div', { class: 'sctl' }, control));
 const num = (val, min, max, set, suffix) => h('span', { class: 'numfield' }, h('input', { type: 'number', min: String(min), max: String(max), value: String(val), onchange: (e) => set(Math.min(max, Math.max(min, Math.round(+e.target.value || 0)))) }), suffix ? h('span', { class: 'muted', text: ' ' + suffix }) : null);
 const sel = (val, opts, set) => { const s = h('select', { onchange: (e) => set(e.target.value) }, ...opts.map(([v, l]) => h('option', { value: v }, l))); s.value = val; return s; };
@@ -50,6 +50,7 @@ export function renderSettingsExtra() {
       row('Review-first channels', onOff(st.review.on, (v) => commit((s) => { s.review.on = v; }, true)), 'Choose which channels need your approval in the Library tab; approve videos in the Curate tab.'),
       row('“Hide this video” button', onOff(st.hideVideo.on, (v) => commit((s) => { s.hideVideo.on = v; }, true)), 'Shown on video pages in parent mode. Videos already hidden stay hidden.'),
       row('Picks on Today', onOff(st.picks.on, (v) => commit((s) => { s.picks.on = v; }, true)), 'Videos you pin appear at the top of Today.'),
+      row('Search box', onOff(st.search.on, (v) => commit((s) => { s.search.on = v; }, true)), 'A search at the top that looks through the videos and channels in your library (never all of YouTube).'),
       row('Suggest the next episode', onOff(st.nextEpisode.on, (v) => commit((s) => { s.nextEpisode.on = v; }, true)), 'After a video from a playlist, offer the next one as a button. Never plays by itself.')),
 
     ...section('This device only',

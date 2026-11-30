@@ -37,7 +37,7 @@ export function openManage() {
 
 async function renderNarration() {
   const n = S.mem.narration;
-  $('narrOn').setAttribute('aria-pressed', String(n.on)); $('narrOn').textContent = 'Narration: ' + (n.on ? 'On' : 'Off');
+  $('narrOn').setAttribute('aria-checked', String(n.on)); $('narrOn').querySelector('.lbl').textContent = 'Narration: ' + (n.on ? 'On' : 'Off');
   document.querySelectorAll('#narrRate button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.rate === n.rate)));
   const note = $('narrNote');
   if (!supported()) { note.hidden = false; note.textContent = "This browser can't read aloud, so the title card will stay silent."; return; }

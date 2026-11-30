@@ -1,5 +1,5 @@
 // Parent area: the Curate tab (review queue, picks, hidden videos) and the Activity diary.
-import { $, h, ago, fmtLen, title, brief, thumbFallback } from './ui.js';
+import { $, h, ago, fmtLen, title, brief, thumbFallback, switchBtn } from './ui.js';
 import { S, save, saveLocal, settings, needsReview, lengthOf } from './store.js';
 
 const setSaved = (t, bad) => { const s = $('saved'); if (s) { s.textContent = t; s.style.color = bad ? 'var(--err)' : ''; } };
@@ -21,7 +21,7 @@ export function renderCurate({ gotoSettings }) {
   for (const c of rc) {
     const pending = (S.feeds[c.id] || []).filter((v) => needsReview({ ...v, ch: c })).sort(byNewest);
     root.append(h('div', { class: 'row2 spread' }, h('strong', { text: title(c.title) + ' — ' + (pending.length ? pending.length + ' waiting' : 'nothing waiting') }),
-      pending.length ? h('button', { class: 'quiet', onclick: async () => { for (const v of pending) S.cfg.approved.push(v.id); await doSave(); rerender(); } }, 'Approve all') : null));
+      pending.length ? h('button', { class: 'quiet good', onclick: async () => { for (const v of pending) S.cfg.approved.push(v.id); await doSave(); rerender(); } }, '✓ Approve all') : null));
     for (const v of pending) {
       root.append(h('div', { class: 'item review' },
         h('img', { class: 'sq', src: thumbFallback(v.id), alt: '' }),
@@ -29,7 +29,7 @@ export function renderCurate({ gotoSettings }) {
           h('div', { class: 'name', text: title(v.title) }),
           h('div', { class: 'muted small', text: [fmtLen(lengthOf(v.id)), v.published && ago(v.published)].filter(Boolean).join(' · ') }),
           v.description ? h('div', { class: 'muted small', text: brief(v.description, 160) }) : null),
-        h('button', { class: 'quiet', onclick: async () => { S.cfg.approved.push(v.id); await doSave(); rerender(); } }, 'Approve'),
+        h('button', { class: 'quiet good', onclick: async () => { S.cfg.approved.push(v.id); await doSave(); rerender(); } }, '✓ Approve'),
         h('button', { class: 'quiet danger', onclick: async () => { S.cfg.hidden.push({ videoId: v.id, title: v.title }); await doSave(); rerender(); } }, 'Hide')));
     }
   }
@@ -67,7 +67,7 @@ export function renderActivity() {
   root.append(h('h2', { class: 'first', text: 'What was watched' }),
     h('p', { class: 'muted', text: 'A simple diary of what was watched on this device. It stays on this device and is never sent anywhere.' }),
     h('div', { class: 'row2' },
-      h('button', { class: 'quiet', 'aria-pressed': String(rec), onclick: () => { S.mem.device.record = !rec; saveLocal(); renderActivity(); } }, 'Diary: ' + (rec ? 'On' : 'Off')),
+      switchBtn(rec, (v) => { S.mem.device.record = v; saveLocal(); renderActivity(); }, 'Diary: ' + (rec ? 'On' : 'Off')),
       h('button', { class: 'quiet danger', onclick: () => { if (confirm('Clear the whole diary on this device?')) { S.mem.activity = []; saveLocal(); renderActivity(); } } }, 'Clear')));
   const weekAgo = Date.now() - 7 * 864e5;
   const list = S.mem.activity.filter((e) => e.at >= weekAgo).slice().reverse();

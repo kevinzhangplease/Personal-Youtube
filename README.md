@@ -1,4 +1,4 @@
-# Kids Videos
+# Calm YouTube
 
 A calm, book-like YouTube page for the TV: only the channels you add, no Shorts, no search, no suggestions, no comments.
 Live at the Vercel address for this project; the library (channels, categories, settings) is saved online, so a laptop, a phone and a TV all share it.
@@ -8,6 +8,8 @@ Live at the Vercel address for this project; the library (channels, categories, 
 - Tap 🔒 (top right) to open the **parent area**. (A PIN can be switched on later; see "PIN" below.)
 - Pick a video, read about it, press **Play**. A title card reads the title, channel and description aloud first.
 - The **Aa** button (top right) changes the look: Paper, Sage, Sky, Evening, Midnight, or Automatic.
+- The **search box** at the top looks through the channels and videos in your library (never all of YouTube). Press `/` to jump to it. It can be switched off in Settings.
+- **Switches** (Settings and elsewhere) are green and slid right when ON, grey and slid left when OFF, with the word beside them.
 
 ## The parent area
 | Tab | What it does |
@@ -23,7 +25,7 @@ Live at the Vercel address for this project; the library (channels, categories, 
 - **Break between shows** — a calm pause screen after each show.
 - **Evening wind-down** — softer colours and a volume cap shortly before quiet hours begin.
 - **Filter long videos and livestreams** — by title words and/or a longest length (length is known after a first play).
-- **Review-first channels**, **Hide-this-video button**, **Picks on Today**, **Suggest the next episode** (a button only; never autoplays).
+- **Review-first channels**, **Hide-this-video button**, **Picks on Today**, **Search box**, **Suggest the next episode** (a button only; never autoplays).
 - **Daily time limit** — minutes per day.
 
 ### Settings (this device only)

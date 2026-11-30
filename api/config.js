@@ -40,6 +40,7 @@ function cleanSettings(s) {
     hideVideo: { on: B(g('hideVideo').on, true) },
     picks: { on: B(g('picks').on, true) },
     nextEpisode: { on: B(g('nextEpisode').on, true) },
+    search: { on: B(g('search').on, true) },
     shows: { on: B(g('shows').on, false), perDay: N(g('shows').perDay, 3, 1, 20) },
     quiet: { on: B(g('quiet').on, false), ranges },
     breaks: { on: B(g('breaks').on, false), minutes: N(g('breaks').minutes, 2, 1, 15) },
