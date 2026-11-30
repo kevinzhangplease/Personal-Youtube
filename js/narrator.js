@@ -108,3 +108,6 @@ export function buildScript({ title, channel, description, resume }) {
   const desc = briefDesc(description);
   return `Hello everyone, you're now watching ${spokenTitle(nm, ch)}${by}. ${desc ? desc + ' ' : ''}Please enjoy the show.${resume ? " We'll pick up where you left off." : ''} Lastly, thank you Bah-Bah for making this app, and Mah-Mah for being awesome!`.replace(/\s+/g, ' ');
 }
+
+// Said (and shown) when a show ends.
+export const END_LINE = 'Well watched. Now everyone go take a break. The TV commands you to!';

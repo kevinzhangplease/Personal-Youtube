@@ -78,5 +78,21 @@ async function run(b, ms, extra) {
   ok((await p.evaluate(() => window.__spoken.length)) === 0, 'narration off: nothing spoken');
   ok(secsE >= 19.8 && secsE < 24, `narration off: card still lasts the 20s minimum (${secsE.toFixed(1)}s)`);
   await p.context().close();
+  // F: the end of a show is spoken too, in the same voice
+  p = await run(b, 12);
+  await p.click('.vpage .btn'); await p.waitForTimeout(2500); await p.click('#introSkip');
+  await p.waitForSelector('#endcard:not([hidden])', { timeout: 25000 }); await p.waitForTimeout(2500);
+  const said = await p.evaluate(() => window.__spoken);
+  const last = said[said.length - 1];
+  ok(last && last.text === "Well watched. Now everyone go take a break. The TV commands you to!", 'end of show is read aloud: ' + (last && last.text));
+  ok(last && last.voice === 'Microsoft Aria Online (Natural)' && last.rate === 0.9, 'in the same voice and pace');
+  ok(((await p.textContent('#endcard h1')) + ' ' + (await p.textContent('#endCommand'))).trim() === 'Well watched. Now everyone go take a break. The TV commands you to!', 'and shown on the end card');
+  await p.click('#endBack'); await p.waitForTimeout(300);
+  await p.context().close();
+  p = await run(b, 12, "localStorage.setItem('kidsvideos.v1', JSON.stringify({narration:{on:false,voice:'',rate:0.9}}));");
+  await p.click('.vpage .btn'); await p.waitForTimeout(2500); await p.click('#introSkip');
+  await p.waitForSelector('#endcard:not([hidden])', { timeout: 25000 }); await p.waitForTimeout(1500);
+  ok((await p.evaluate(() => window.__spoken.length)) === 0, 'narration off: the end of the show is silent too');
+  await p.context().close();
   await b.close();
 })().catch((e) => { console.error('FAIL', e.message); process.exit(1); });

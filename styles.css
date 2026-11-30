@@ -246,7 +246,8 @@ input:focus,select:focus{outline:none;border-color:var(--accent)}
 .screen:not([hidden]) .screen-inner>:nth-child(1){animation-delay:250ms}
 .screen:not([hidden]) .screen-inner>:nth-child(2){animation-delay:800ms}
 .screen:not([hidden]) .screen-inner>:nth-child(3){animation-delay:1500ms}
-.screen:not([hidden]) .screen-inner>:nth-child(4){animation-delay:2200ms}
+.screen:not([hidden]) .screen-inner>:nth-child(4){animation-delay:2000ms}
+.screen:not([hidden]) .screen-inner>:nth-child(6){animation-delay:3000ms}
 html.ready .row,html.ready .row::after,html.ready .pop,html.ready .btn,html.ready .quiet,html.ready .tag,html.ready .seg,html.ready .seg button,
 html.ready input,html.ready select,html.ready .shead,html.ready .ptabs,html.ready .item,html.ready .result,html.ready .sheet,html.ready #nav a{
   transition:background-color var(--t-theme) ease,color var(--t-theme) ease,border-color var(--t-theme) ease}
@@ -412,7 +413,7 @@ input[type=time]{background:var(--surface);border:1px solid var(--line);border-r
 #breakTime{font-variant-numeric:lining-nums tabular-nums;font-size:1.4rem;margin:0 0 var(--s2)}
 #endActions{display:flex;flex-direction:column;gap:var(--s2);align-items:center;margin-top:var(--s4)}
 #endActions .btn,#endActions .quiet{margin:0}
-.screen:not([hidden]) .screen-inner>:nth-child(5){animation-delay:2600ms}
+.screen:not([hidden]) .screen-inner>:nth-child(5){animation-delay:2500ms}
 
 /* evening wind-down: softer, warmer, lower contrast */
 html[data-wind] #view,html[data-wind] #top{filter:sepia(.22) saturate(.85) brightness(.95)}
@@ -604,3 +605,5 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appeara
 .sc-wheel{animation:spin var(--t) linear infinite;transform-origin:0 0}
 .sc-net{animation:netSwing var(--t) ease-in-out infinite alternate;transform-origin:0 30px}@keyframes netSwing{from{transform:rotate(-28deg)}to{transform:rotate(26deg)}}
 @keyframes glow{0%,100%{opacity:.12;transform:translate(0,0)}50%{opacity:1;transform:translate(6px,-8px)}}
+
+.endcmd{font-family:var(--serif);font-size:var(--step-2,1.5rem);font-size:clamp(1.25rem,1.1rem + .8vw,1.7rem);line-height:1.3;margin:0 0 var(--s2);color:var(--ink);text-shadow:var(--emboss)}

@@ -2,6 +2,7 @@ import { $, title, blurb } from './ui.js';
 import { S, api, loadAll, loadLocal, saveLocal, getTheme, closedState, settings, windNow, channelById, allowed } from './store.js';
 import { nextAfter } from './rules.js';
 import { pickScenes, sceneById, sceneSvg } from './scenes.js';
+import { speak, supported as speechSupported, END_LINE } from './narrator.js';
 import { applyDeviceMode } from './tv.js';
 import { setSettingsHooks } from './settings-ui.js';
 import { renderToday, renderLibrary, renderChannel, renderPlaylist, renderVideo, renderBookmarks, renderSearch, setHooks } from './views.js';
@@ -122,6 +123,16 @@ function runBreak() {
   if (breakLeft() > 0) { $('breakSkip').hidden = false; breakTimer = setInterval(step, 1000); }
 }
 
+// The end-of-show line is read aloud in the same voice as the title card (if narration is on).
+let endSpeech = null, endSpeechTimer = 0;
+function stopEndSpeech() { clearTimeout(endSpeechTimer); if (endSpeech) { endSpeech.cancel(); endSpeech = null; } }
+function sayEnd() {
+  stopEndSpeech();
+  const n = S.mem.narration || {};
+  if (n.on === false || !speechSupported()) return;
+  endSpeechTimer = setTimeout(() => { endSpeech = speak(END_LINE, { voiceName: n.voice, rate: n.rate || 0.9 }); }, 600);
+}
+
 function showEnd(vid) {
   const st = settings();
   $('endTitle').textContent = title(vid && vid.title);
@@ -133,14 +144,15 @@ function showEnd(vid) {
     if (next) { nx.hidden = false; nx.textContent = 'Next in this playlist: ' + title(next.title); nx.href = '#/video/' + next.id + '/' + S.playCtx; }
   }
   if (st.breaks.on) { S.mem.breakStart = Date.now(); S.mem.breakUntil = S.mem.breakStart + st.breaks.minutes * 60000; S.mem.breakScenes = pickScenes(); saveLocal(); }
-  $('endcard').hidden = false; runBreak();
+  $('endcard').hidden = false; runBreak(); sayEnd();
 }
-const closeEnd = () => { $('endcard').hidden = true; syncClosed(); };
+const closeEnd = () => { stopEndSpeech(); $('endcard').hidden = true; syncClosed(); };
 $('endBack').addEventListener('click', closeEnd);
 $('endNext').addEventListener('click', closeEnd);
 $('breakSkip').addEventListener('click', () => askPin(() => { S.mem.breakUntil = 0; saveLocal(); runBreak(); }));
 
 function play(v, plId = '') {
+  stopEndSpeech();
   if (breakLeft() > 0) { $('endcard').hidden = false; runBreak(); return; }   // still on a break
   S.playCtx = plId;
   openPlayer(v, (reason, vid) => {
