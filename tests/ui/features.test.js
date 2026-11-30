@@ -126,7 +126,7 @@ const tz = (p) => p.evaluate(() => { const d = new Date(); return d.getHours() *
   await p.locator('.row').first().click(); await p.waitForSelector('.vpage'); await p.click('.vpage .btn'); await p.waitForTimeout(600);
   await p.clock.runFor(6000); await p.waitForTimeout(600);
   ok((await p.locator('#breakBox').isVisible()) && (await p.locator('#endActions').isHidden()), 'after a show: a break, and the Back button is held back');
-  const t = await p.textContent('#breakTime'); ok(/^0:\d\d$/.test(t) || t === '1:00', 'with a countdown: ' + t);
+  const t = await p.textContent('#breakTime'); ok(/^\d:\d\d left$/.test(t), 'with a countdown: ' + t);
   await p.reload(); await p.waitForSelector('#endcard:not([hidden])'); ok(await p.locator('#breakBox').isVisible(), 'reloading the page does not skip the break');
   await p.locator('.row').first().click({ force: true }).catch(() => {});
   await p.clock.runFor(65000); await p.waitForTimeout(500);

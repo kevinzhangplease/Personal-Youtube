@@ -492,3 +492,115 @@ button:disabled,.btn[aria-disabled=true]{opacity:.45;cursor:not-allowed;filter:g
 input[type=search]{-webkit-appearance:none;appearance:none;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:.7rem var(--s2);min-width:0;box-shadow:inset 0 1px 3px rgba(var(--shadow-rgb),.18),0 1px 0 var(--hl)}
 input[type=search]:focus{outline:none;border-color:var(--accent)}
 input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;height:1.1rem;width:1.1rem;margin-left:.5rem;cursor:pointer;background:radial-gradient(circle,var(--muted) 0 0) center/0 0 no-repeat;opacity:.7;background-image:linear-gradient(45deg,transparent 45%,var(--muted) 45% 55%,transparent 55%),linear-gradient(-45deg,transparent 45%,var(--muted) 45% 55%,transparent 55%)}
+
+
+/* =====================================================================
+   Break scenes: little kids at play, drawn in SVG and moved with CSS.
+   ===================================================================== */
+:root{--sc-sky:#E4EEF1;--sc-far:#CFDDB9;--sc-ground:#BCD0A0;--sc-path:#E3D7BC;--sc-leaf:#86A77F;--sc-trunk:#8B6B52;--sc-water:#A9CBD8}
+[data-theme=evening],[data-theme=midnight]{--sc-sky:#27343D;--sc-far:#394A38;--sc-ground:#44593F;--sc-path:#6A604C;--sc-leaf:#5E8059;--sc-trunk:#6E5440;--sc-water:#4F7487}
+.break-card{width:min(26rem,86vw);margin:var(--s3) auto 0;border-radius:var(--radius);overflow:hidden;box-shadow:var(--lift);aspect-ratio:400/240;background:var(--sc-sky);position:relative}
+.break-card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08),inset 0 1px 0 rgba(255,255,255,.25)}
+.break-scene{transition:opacity .6s ease}
+.break-scene.swap{opacity:0}
+.break-scene svg{width:100%;height:auto;display:block}
+.break-progress{width:min(26rem,86vw);margin:var(--s2) auto 0;text-align:left}
+.break-track{height:.8rem;border-radius:var(--radius);background:var(--line);box-shadow:inset 0 1px 3px rgba(var(--shadow-rgb),.35);overflow:hidden}
+.break-fill{height:100%;width:0;border-radius:var(--radius);background-color:var(--accent);background-image:linear-gradient(180deg,rgba(255,255,255,.3),rgba(0,0,0,.1));transition:width 1s linear}
+.break-meta{display:flex;justify-content:space-between;gap:var(--s2);margin-top:var(--s1);color:var(--muted);font-size:var(--step--1)}
+#breakTime{font-variant-numeric:lining-nums tabular-nums;font-size:var(--step--1);margin:0;white-space:nowrap}
+#breakMsg{margin:0}
+
+/* scenery colours (follow the theme) */
+.sc-sky{fill:var(--sc-sky)}.sc-far{fill:var(--sc-far)}.sc-ground{fill:var(--sc-ground)}.sc-path{fill:var(--sc-path)}.sc-trunk{fill:var(--sc-trunk);stroke:var(--sc-trunk)}.sc-leaf{fill:var(--sc-leaf)}.sc-water{fill:var(--sc-water)}
+.sc-sun{fill:#F4D58D;animation:sunpulse 6s ease-in-out infinite}
+.sc-cloud{fill:#fff;opacity:.88;animation:drift var(--t,40s) ease-in-out infinite alternate}
+.sc-drop{fill:#7BA3C6;animation:drop var(--t) linear infinite}
+.sc-glow{fill:#F6E27F;animation:glow var(--t) ease-in-out infinite}
+.sc-bird{animation:fly var(--t) linear infinite}
+
+/* kids: every limb turns about its joint */
+.kid .lL,.kid .lR,.kid .aL,.kid .aR{transform-origin:0 0}
+.pose-walk,.pose-reach{animation:bob calc(var(--d,1s) / 2) ease-in-out var(--dl,0s) infinite}
+.pose-walk .lL,.pose-reach .lL,.pose-walk .aR,.pose-reach .aL{animation:swingA var(--d,1s) ease-in-out var(--dl,0s) infinite}
+.pose-walk .lR,.pose-reach .lR,.pose-walk .aL,.pose-reach .aR{animation:swingB var(--d,1s) ease-in-out var(--dl,0s) infinite}
+.pose-reach .aR{animation:none;transform:rotate(160deg)}
+.pose-climb .lL{animation:kickA var(--d,1s) ease-in-out var(--dl,0s) infinite}.pose-climb .lR{animation:kickB var(--d,1s) ease-in-out var(--dl,0s) infinite}
+.pose-climb .aL{animation:reachA var(--d,1s) ease-in-out var(--dl,0s) infinite}.pose-climb .aR{animation:reachB var(--d,1s) ease-in-out var(--dl,0s) infinite}
+.pose-jump{animation:hop var(--d,1s) cubic-bezier(.3,0,.4,1) var(--dl,0s) infinite}
+.pose-jump .aR{animation:armsUp var(--d,1s) ease-in-out var(--dl,0s) infinite}.pose-jump .aL{animation:armsUpL var(--d,1s) ease-in-out var(--dl,0s) infinite}
+.pose-jump .lL{animation:tuckL var(--d,1s) ease-in-out var(--dl,0s) infinite}.pose-jump .lR{animation:tuckR var(--d,1s) ease-in-out var(--dl,0s) infinite}
+.pose-catch .aL,.pose-catch .aR{animation:catchArm var(--d,1.6s) ease-in-out var(--dl,0s) infinite}
+.pose-catch{animation:bob calc(var(--d,1.6s) / 2) ease-in-out infinite}
+.pose-dig{animation:lean 1s ease-in-out infinite alternate;transform:rotate(16deg)}.pose-dig .aR{animation:digA var(--d,1.2s) ease-in-out infinite}.pose-dig .aL{animation:digB var(--d,1.2s) ease-in-out infinite}.pose-dig .lL{transform:rotate(-30deg)}
+.pose-water{animation:bob calc(var(--d,2s)) ease-in-out infinite}.pose-water .aR{transform:rotate(-100deg)}.pose-water .aL{transform:rotate(14deg)}
+.pose-bubbler{animation:bob calc(var(--d,2s) / 2) ease-in-out infinite}.pose-bubbler .aR{transform:rotate(-155deg)}
+.pose-tosser .aR{animation:toss var(--d,2s) ease-in-out infinite}
+.pose-dance{animation:sway var(--d,1.2s) ease-in-out var(--dl,0s) infinite alternate}
+.pose-dance .aR{animation:danceR var(--d,1.2s) ease-in-out var(--dl,0s) infinite alternate}.pose-dance .aL{animation:danceL var(--d,1.2s) ease-in-out var(--dl,0s) infinite alternate}
+.pose-picker{animation:bob var(--d,1.8s) ease-in-out infinite}.pose-picker .aR{animation:reachA var(--d,1.8s) ease-in-out infinite}.pose-picker .aL{transform:rotate(-30deg)}
+.pose-rider .aR,.pose-rider .aL{transform:rotate(-78deg)}.pose-rider .lR{animation:push var(--d,1.1s) ease-in-out infinite}
+.pose-netter .aR{animation:netArm var(--d,2s) ease-in-out infinite alternate}.pose-netter .aL{transform:rotate(12deg)}
+.pose-swinger .lL,.pose-swinger .lR{animation:kickS var(--d,1.3s) ease-in-out infinite alternate}.pose-swinger .lR{animation-delay:-.4s}
+.pose-swinger .aL,.pose-swinger .aR{transform:rotate(8deg)}
+.pose-slider .lL,.pose-slider .lR{transform:rotate(-82deg)}.pose-slider .aL{transform:rotate(-150deg)}.pose-slider .aR{transform:rotate(150deg)}
+.pose-sitter .lL,.pose-sitter .lR{transform:rotate(-88deg)}.pose-sitter .aL,.pose-sitter .aR{transform:rotate(-40deg)}.pose-sitter{animation:bob var(--d,1.6s) ease-in-out infinite}
+.pose-kite .aR{animation:tug var(--d,1.8s) ease-in-out infinite alternate;transform:rotate(155deg)}
+.pose-rolled .lL{transform:rotate(55deg)}.pose-rolled .lR{transform:rotate(-55deg)}.pose-rolled .aL{transform:rotate(-120deg)}.pose-rolled .aR{transform:rotate(120deg)}
+
+@keyframes swingA{0%,100%{transform:rotate(26deg)}50%{transform:rotate(-26deg)}}
+@keyframes swingB{0%,100%{transform:rotate(-26deg)}50%{transform:rotate(26deg)}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.2px)}}
+@keyframes kickA{0%,100%{transform:rotate(26deg)}50%{transform:rotate(-8deg)}}
+@keyframes kickB{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(26deg)}}
+@keyframes reachA{0%,100%{transform:rotate(155deg)}50%{transform:rotate(195deg)}}
+@keyframes reachB{0%,100%{transform:rotate(195deg)}50%{transform:rotate(155deg)}}
+@keyframes hop{0%,100%{transform:translateY(0)}45%{transform:translateY(-28px)}}
+@keyframes armsUp{0%,100%{transform:rotate(12deg)}45%{transform:rotate(150deg)}}
+@keyframes armsUpL{0%,100%{transform:rotate(-12deg)}45%{transform:rotate(-150deg)}}
+@keyframes tuckL{0%,100%{transform:rotate(0)}45%{transform:rotate(-24deg)}}
+@keyframes tuckR{0%,100%{transform:rotate(0)}45%{transform:rotate(24deg)}}
+@keyframes catchArm{0%,100%{transform:rotate(-70deg)}50%{transform:rotate(-108deg)}}
+@keyframes lean{from{transform:rotate(14deg)}to{transform:rotate(20deg)}}
+@keyframes digA{0%,100%{transform:rotate(-30deg)}50%{transform:rotate(-85deg)}}
+@keyframes digB{0%,100%{transform:rotate(-85deg)}50%{transform:rotate(-30deg)}}
+@keyframes toss{0%,55%,100%{transform:rotate(155deg)}72%{transform:rotate(-70deg)}}
+@keyframes sway{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+@keyframes danceR{from{transform:rotate(140deg)}to{transform:rotate(40deg)}}
+@keyframes danceL{from{transform:rotate(-40deg)}to{transform:rotate(-140deg)}}
+@keyframes push{0%,60%,100%{transform:rotate(0)}30%{transform:rotate(-48deg)}}
+@keyframes netArm{from{transform:rotate(-55deg)}to{transform:rotate(-135deg)}}
+@keyframes kickS{from{transform:rotate(-62deg)}to{transform:rotate(-100deg)}}
+@keyframes tug{from{transform:rotate(148deg)}to{transform:rotate(166deg)}}
+
+/* scene movement */
+.mv-x{animation:mvx var(--t,10s) linear infinite}@keyframes mvx{from{transform:translateX(0)}to{transform:translateX(var(--dx))}}
+.mv-pp{animation:mvx var(--t,10s) ease-in-out infinite alternate}
+.mv-y{animation:mvy var(--t,7s) ease-in-out infinite}@keyframes mvy{0%,100%{transform:translateY(0)}50%{transform:translateY(var(--dy))}}
+.face{animation:faceFlip var(--t) step-end infinite}@keyframes faceFlip{0%,49.99%{transform:scaleX(1)}50%,100%{transform:scaleX(-1)}}
+@keyframes drift{from{transform:translateX(-14px)}to{transform:translateX(34px)}}
+@keyframes sunpulse{0%,100%{opacity:.85}50%{opacity:1}}
+@keyframes fly{from{transform:translate(-40px,52px)}to{transform:translate(440px,14px)}}
+.sc-swing{animation:swingSet var(--t) ease-in-out infinite alternate;transform-origin:0 0}@keyframes swingSet{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
+.sc-seesaw{animation:seesaw var(--t) ease-in-out infinite alternate;transform-origin:0 0}@keyframes seesaw{from{transform:rotate(-11deg)}to{transform:rotate(11deg)}}
+.slide-kid{animation:slideDown var(--t) ease-in infinite}@keyframes slideDown{0%{transform:translate(0,0);opacity:0}8%{opacity:1}78%{transform:translate(108px,50px);opacity:1}100%{transform:translate(122px,57px);opacity:0}}
+.sc-flutter{animation:flutter var(--t) ease-in-out infinite alternate}@keyframes flutter{0%{transform:translate(0,0)}25%{transform:translate(44px,-14px)}50%{transform:translate(90px,8px)}75%{transform:translate(130px,-12px)}100%{transform:translate(170px,6px)}}
+.sc-wing{animation:wingFlap .26s ease-in-out infinite alternate;transform-origin:0 0}@keyframes wingFlap{from{transform:scaleX(1)}to{transform:scaleX(.3)}}
+.sc-kite{animation:kiteSway var(--t) ease-in-out infinite alternate;transform-origin:0 0}@keyframes kiteSway{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+.sc-ring{transform-origin:200px 196px;animation:ring var(--t) ease-out infinite}@keyframes ring{0%{transform:scale(.3);opacity:.9}100%{transform:scale(2.3);opacity:0}}
+.sc-ball{animation:ballx var(--t) linear infinite alternate}@keyframes ballx{from{transform:translateX(0)}to{transform:translateX(var(--dx))}}
+.sc-arc{animation:arc var(--t) ease-in-out infinite}@keyframes arc{0%,100%{transform:translateY(0)}50%{transform:translateY(-48px)}}
+.sc-castle{transform-origin:268px 196px;animation:grow var(--t) ease-in-out infinite alternate}@keyframes grow{from{transform:scale(.93)}to{transform:scale(1.04)}}
+.sc-can{animation:tilt var(--t) ease-in-out infinite alternate;transform-origin:0 0}@keyframes tilt{from{transform:rotate(0)}to{transform:rotate(16deg)}}
+@keyframes drop{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(48px);opacity:0}}
+.roll-path{animation:rolldown var(--t) ease-in infinite}@keyframes rolldown{0%{transform:translate(70px,118px);opacity:0}8%{opacity:1}92%{opacity:1}100%{transform:translate(338px,166px);opacity:0}}
+.sc-spin{animation:spin var(--t) linear infinite;transform-origin:0 0}@keyframes spin{to{transform:rotate(360deg)}}
+.sc-rope{animation:ropeTurn var(--t) linear infinite;transform-origin:0 0}@keyframes ropeTurn{from{transform:scaleY(1)}to{transform:scaleY(-1)}}
+.sc-bubble{animation:bubble var(--t) ease-in infinite}@keyframes bubble{0%{transform:translate(0,0) scale(.5);opacity:0}15%{opacity:1}100%{transform:translate(var(--dx),-110px) scale(1.2);opacity:0}}
+.sc-duck{animation:duck var(--t) ease-in-out infinite alternate}@keyframes duck{from{transform:translateX(-26px)}to{transform:translateX(26px)}}
+.sc-crumb{animation:crumb var(--t) ease-out infinite}@keyframes crumb{0%,55%{transform:translate(0,0);opacity:0}60%{opacity:1}100%{transform:translate(70px,44px);opacity:0}}
+.sc-hop{animation:hopMove var(--t) steps(5,jump-end) infinite}@keyframes hopMove{from{transform:translateX(0)}to{transform:translateX(var(--dx))}}
+.sc-apple{animation:fall var(--t) ease-in infinite}@keyframes fall{0%,10%{transform:translate(0,0);opacity:1}70%{transform:translate(-22px,92px);opacity:1}71%,100%{transform:translate(-22px,92px);opacity:0}}
+.sc-wheel{animation:spin var(--t) linear infinite;transform-origin:0 0}
+.sc-net{animation:netSwing var(--t) ease-in-out infinite alternate;transform-origin:0 30px}@keyframes netSwing{from{transform:rotate(-28deg)}to{transform:rotate(26deg)}}
+@keyframes glow{0%,100%{opacity:.12;transform:translate(0,0)}50%{opacity:1;transform:translate(6px,-8px)}}

@@ -19,6 +19,7 @@ a summary. A full run takes about ten minutes (the narration and title-card test
 | `ui/core.test.js` | Today, library, channel, video pages; player; watched marks; time limit; blocked videos |
 | `ui/features.test.js` | Every parent control: filters, review-first, hide, picks, shows/day, quiet hours, breaks, wind-down, next episode, activity, TV mode, refresh on return |
 | `ui/search-and-states.test.js` | The name, the library search, and that switches, selections and tags look different |
+| `ui/break-scenes.test.js` | The 20 break scenes (valid, animated, 3 to 5 picked at random) and the break progress bar |
 | `ui/player-options.test.js` | Captions button, language, speed, remembered choices |
 | `ui/narration.test.js` | The spoken script, the 20-second title card, the voice choice, no early playback |
 | `ui/motion.test.js` | Page turns, title card reveal, fades |

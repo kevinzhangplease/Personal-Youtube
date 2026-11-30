@@ -1,6 +1,7 @@
 import { $, title, blurb } from './ui.js';
 import { S, api, loadAll, loadLocal, saveLocal, getTheme, closedState, settings, windNow, channelById, allowed } from './store.js';
 import { nextAfter } from './rules.js';
+import { pickScenes, sceneById, sceneSvg } from './scenes.js';
 import { applyDeviceMode } from './tv.js';
 import { setSettingsHooks } from './settings-ui.js';
 import { renderToday, renderLibrary, renderChannel, renderPlaylist, renderVideo, renderBookmarks, renderSearch, setHooks } from './views.js';
@@ -93,12 +94,29 @@ const fmtMS = (ms) => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60
 const breakLeft = () => Math.max(0, (S.mem.breakUntil || 0) - Date.now());
 let breakTimer = 0;
 
+// Each break shows 3–5 small animated scenes of kids at play (picked at random), one after another,
+// with a bar that fills in step with the time that has passed.
+let shownScene = '';
+function showScene(id) {
+  if (id === shownScene) return;
+  const first = !shownScene; shownScene = id;
+  const el = $('breakScene'), apply = () => { el.innerHTML = sceneSvg(sceneById(id)); el.classList.remove('swap'); };
+  if (first || reduced()) apply(); else { el.classList.add('swap'); setTimeout(apply, 650); }
+}
 function runBreak() {
   clearInterval(breakTimer);
+  shownScene = '';
+  if (!Array.isArray(S.mem.breakScenes) || S.mem.breakScenes.length < 3) { S.mem.breakScenes = pickScenes(); saveLocal(); }
+  const ids = S.mem.breakScenes, until = S.mem.breakUntil || 0;
+  const total = Math.max(1000, until - (S.mem.breakStart || until - 120000));
   const step = () => {
-    const left = breakLeft();
-    if (left > 0) { $('breakBox').hidden = false; $('endActions').hidden = true; $('breakTime').textContent = fmtMS(left); }
-    else { clearInterval(breakTimer); $('breakBox').hidden = true; $('endActions').hidden = false; $('endBack').focus(); }
+    const left = breakLeft(), frac = Math.min(1, Math.max(0, 1 - left / total));
+    if (left > 0) {
+      $('breakBox').hidden = false; $('endActions').hidden = true; $('breakTime').textContent = fmtMS(left) + ' left';
+      showScene(ids[Math.min(ids.length - 1, Math.floor(frac * ids.length))]);
+      $('breakTrack').setAttribute('aria-valuenow', String(Math.round(frac * 100)));
+      $('breakFill').style.width = Math.min(100, (1 - Math.max(0, left - 1000) / total) * 100) + '%';   // one second ahead, so the slide into place ends exactly on time
+    } else { clearInterval(breakTimer); $('breakFill').style.width = '100%'; $('breakBox').hidden = true; $('endActions').hidden = false; $('endBack').focus(); }
   };
   step();
   if (breakLeft() > 0) { $('breakSkip').hidden = false; breakTimer = setInterval(step, 1000); }
@@ -114,7 +132,7 @@ function showEnd(vid) {
     while (next && !allowed({ ...next, ch: channelById(next.channelId) })) next = nextAfter(list, next.id);
     if (next) { nx.hidden = false; nx.textContent = 'Next in this playlist: ' + title(next.title); nx.href = '#/video/' + next.id + '/' + S.playCtx; }
   }
-  if (st.breaks.on) { S.mem.breakUntil = Date.now() + st.breaks.minutes * 60000; saveLocal(); }
+  if (st.breaks.on) { S.mem.breakStart = Date.now(); S.mem.breakUntil = S.mem.breakStart + st.breaks.minutes * 60000; S.mem.breakScenes = pickScenes(); saveLocal(); }
   $('endcard').hidden = false; runBreak();
 }
 const closeEnd = () => { $('endcard').hidden = true; syncClosed(); };

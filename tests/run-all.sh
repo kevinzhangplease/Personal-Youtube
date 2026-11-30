@@ -19,7 +19,7 @@ echo "== unit: rules"
 node tests/unit/rules.test.mjs 2>&1 | grep -v "Warning\|Reparsing\|eliminate\|trace-warn" | tail -3 || true
 node tests/unit/rules.test.mjs >/dev/null 2>&1 || bad=$((bad+1))
 
-for f in core features search-and-states player-options narration motion playlists alignment widescreen; do
+for f in core features search-and-states break-scenes player-options narration motion playlists alignment widescreen; do
   echo; echo "== ui: $f"; seed
   log=$(node "tests/ui/$f.test.js" "$OUT" 2>&1)
   echo "$log" | grep -E "FAIL|PASSED|FAILED|checks pass|AUDIT" | head -20

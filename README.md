@@ -22,7 +22,7 @@ Live at the Vercel address for this project; the library (channels, categories, 
 ### Settings (synced to every device)
 - **Shows per day** — a show counts after a minute of watching; shown as dots on Today.
 - **Quiet hours** — the library "rests" at set times (ranges may run past midnight).
-- **Break between shows** — a calm pause screen after each show.
+- **Break between shows** — a calm pause after each show: 3 to 5 small animated scenes of kids at play (picked at random from 20: walking, climbing trees, swings, sandcastles, kites…) and a progress bar that fills as the break runs out.
 - **Evening wind-down** — softer colours and a volume cap shortly before quiet hours begin.
 - **Filter long videos and livestreams** — by title words and/or a longest length (length is known after a first play).
 - **Review-first channels**, **Hide-this-video button**, **Picks on Today**, **Search box**, **Suggest the next episode** (a button only; never autoplays).
@@ -33,7 +33,7 @@ Voice narration (on/off, voice, pace), activity diary, refresh-on-return, **TV m
 
 ## How it works
 - `index.html`, `styles.css`, `js/` — the site (plain modules, no build step).
-  `js/rules.js` holds the pure rules (quiet hours, filters); `js/views.js` the screens; `js/player.js` the locked-down player and title card;
+  `js/rules.js` holds the pure rules (quiet hours, filters); `js/scenes.js` the 20 break animations (SVG + CSS); `js/views.js` the screens; `js/player.js` the locked-down player and title card;
   `js/parent.js`, `js/curate.js`, `js/settings-ui.js` the parent area; `js/tv.js` Google TV / remote support.
 - `api/` — small server functions: `feed` (channel and playlist videos, regular videos only so no Shorts), `playlists`, `resolve`
   (turns a link into a channel or video), `refresh` (keeps channel names/pictures/descriptions fresh), `config` (saves the library; checks the PIN).

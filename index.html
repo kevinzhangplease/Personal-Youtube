@@ -95,9 +95,11 @@ var ok=['paper','sage','sky','evening','midnight'];document.documentElement.data
     <h1>Well watched.</h1>
     <p id="endTitle" class="muted"></p>
     <div id="breakBox" hidden>
-      <div class="breath" aria-hidden="true"></div>
-      <p id="breakMsg">Time for a little break. Stretch, and sip some water.</p>
-      <p id="breakTime" class="muted"></p>
+      <div class="break-card"><div id="breakScene" class="break-scene" aria-hidden="true"></div></div>
+      <div class="break-progress">
+        <div class="break-track" id="breakTrack" role="progressbar" aria-label="Time left in the break" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="breakFill" class="break-fill"></div></div>
+        <div class="break-meta"><span id="breakMsg">A little break: stretch and sip some water.</span><span id="breakTime"></span></div>
+      </div>
       <button id="breakSkip" class="quiet" hidden>Skip break (parent)</button>
     </div>
     <div id="endActions">
