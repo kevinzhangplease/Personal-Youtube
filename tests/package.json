@@ -1,0 +1,10 @@
+{
+  "name": "kids-youtube-tests",
+  "private": true,
+  "description": "Browser and unit tests. Kept separate from the site so they are never installed or deployed with it.",
+  "scripts": {
+    "test": "bash run-all.sh",
+    "unit": "node unit/rules.test.mjs"
+  },
+  "devDependencies": { "playwright": "^1.50.0" }
+}

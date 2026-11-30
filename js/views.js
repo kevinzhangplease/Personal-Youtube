@@ -1,6 +1,7 @@
 // The screens: Today, Library, Channel, Video, Bookmarks.
 import { $, h, ago, fmtLen, greeting, longDate, thumbImg, title, blurb, brief } from './ui.js';
-import { S, channelById, categoryName, lengthOf, isBlocked, isDone, findVideo, loadPopular, loadPlaylists, loadPlaylistVideos, minutesLeft, saveLocal, save } from './store.js';
+import { S, channelById, categoryName, lengthOf, isDone, findVideo, loadPopular, loadPlaylists, loadPlaylistVideos, minutesLeft, saveLocal, save, allowed, settings, showsUsed, showsAllowed, quietStartsSoon } from './store.js';
+import { dots, fmtClock, minutesToQuiet, parseHM } from './rules.js';
 
 const hooks = { rerender: () => {}, play: () => {} };
 export const setHooks = (o) => Object.assign(hooks, o);
@@ -20,10 +21,10 @@ function statusTag(id) {
 }
 
 // One video as a line in a book's contents.
-function videoRow(v, { channel = true } = {}) {
+function videoRow(v, { channel = true, plId = '' } = {}) {
   const w = S.mem.watched[v.id];
   const meta = [channel && title(v.ch ? v.ch.title : v.chTitle), fmtLen(lengthOf(v.id)), v.published && ago(v.published)].filter(Boolean).join(' · ');
-  return h('a', { class: 'row' + (w && w.done ? ' done' : ''), href: '#/video/' + v.id },
+  return h('a', { class: 'row' + (w && w.done ? ' done' : ''), href: '#/video/' + v.id + (plId ? '/' + plId : '') },
     h('div', { class: 'rthumb' }, thumbImg(v.id)),
     h('div', { class: 'rbody' },
       h('h3', { class: 'rtitle', text: title(v.title) }),
@@ -37,37 +38,52 @@ const byNewest = (a, b) => new Date(b.published) - new Date(a.published);
 /* ---------- Today ---------- */
 function todaysShelf() {
   const all = [];
-  for (const c of S.cfg.channels) for (const v of (S.feeds[c.id] || [])) all.push({ ...v, ch: c });
-  const cont = all.filter((v) => { const w = S.mem.watched[v.id]; return w && !w.done && w.t > 30 && !isBlocked(v.id); }).sort(byNewest).slice(0, 2);
-  const contIds = new Set(cont.map((v) => v.id));
+  for (const c of S.cfg.channels) for (const x of (S.feeds[c.id] || [])) all.push({ ...x, ch: c });
+  const ok = all.filter((x) => allowed(x));
+  const cont = ok.filter((x) => { const w = S.mem.watched[x.id]; return w && !w.done && w.t > 30; }).sort(byNewest).slice(0, 2);
+  const contIds = new Set(cont.map((x) => x.id));
   const fresh = [];
   for (const c of S.cfg.channels) {
-    const next = (S.feeds[c.id] || []).slice().sort(byNewest).find((v) => !isBlocked(v.id) && !isDone(v.id) && !contIds.has(v.id));
-    if (next) fresh.push({ ...next, ch: c });
+    const next = ok.filter((x) => x.ch === c).sort(byNewest).find((x) => !isDone(x.id) && !contIds.has(x.id));
+    if (next) fresh.push(next);
   }
   fresh.sort(byNewest);
-  return { cont, fresh: fresh.slice(0, 6) };
+  const picks = settings().picks.on ? S.cfg.picks.map((p) => ({ id: p.videoId, title: p.title, description: p.description, published: p.published, chTitle: p.channelTitle, ch: null })).filter((x) => allowed(x, { curated: true })).slice(0, 3) : [];
+  const pickIds = new Set(picks.map((x) => x.id));
+  return { picks, cont: cont.filter((x) => !pickIds.has(x.id)), fresh: fresh.filter((x) => !pickIds.has(x.id)).slice(0, 6) };
+}
+
+// Gentle status lines for the top of Today: minutes, shows (as dots) and when the library next rests.
+function statusLines() {
+  const lines = [], left = minutesLeft(), st = settings();
+  if (left != null) lines.push(left > 0 ? 'About ' + left + (left === 1 ? ' minute' : ' minutes') + ' left today.' : 'No time left today.');
+  if (st.shows.on) { const total = showsAllowed(); lines.push('Shows today  ' + dots(showsUsed(), total)); }
+  if (quietStartsSoon()) {
+    const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), mins = minutesToQuiet(m, st.quiet.ranges);
+    if (isFinite(mins) && mins <= 180) lines.push('The library rests at ' + fmtClock((m + mins) % 1440) + '.');
+  }
+  return lines;
 }
 
 export function renderToday() {
   if (!S.loaded) return loading();
   if (S.loadFailed) return mount(h('div', { class: 'empty' }, h('h1', { text: "Can't reach the library." }), note('Check the internet connection.'), h('button', { class: 'btn', onclick: () => location.reload() }, 'Try again')));
   if (!S.cfg.channels.length && !S.cfg.favourites.length) return emptyLibrary();
-  const { cont, fresh } = todaysShelf();
-  const left = minutesLeft();
+  const { picks, cont, fresh } = todaysShelf();
   mount(
     h('header', { class: 'hello' },
       h('h1', { text: greeting() }),
       h('p', { class: 'date', text: longDate() }),
-      left != null ? h('p', { class: 'status', text: left > 0 ? 'About ' + left + (left === 1 ? ' minute' : ' minutes') + ' left today.' : 'No time left today.' }) : null),
-    cont.length ? section('Pick up where you left off', cont.map((v) => videoRow(v))) : null,
-    section('Today’s shelf', fresh.length ? fresh.map((v) => videoRow(v)) : note('Nothing new today.')),
+      ...statusLines().map((t) => h('p', { class: 'status', text: t }))),
+    picks.length ? section('Picked for you', picks.map((x) => videoRow(x))) : null,
+    cont.length ? section('Pick up where you left off', cont.map((x) => videoRow(x))) : null,
+    section('Today’s shelf', fresh.length ? fresh.map((x) => videoRow(x)) : note('Nothing new today.')),
     h('p', { class: 'end' }, 'That’s today’s shelf. ', h('a', { href: '#/library' }, 'Browse the library →')));
 }
 
 /* ---------- Library ---------- */
 function channelRow(c) {
-  const feed = S.feeds[c.id] || [];
+  const feed = (S.feeds[c.id] || []).filter((x) => allowed({ ...x, ch: c }));
   const fresh = feed.filter((v) => Date.now() - new Date(v.published) < 7 * 864e5).length;
   const latest = feed.slice().sort(byNewest)[0];
   const line = fresh ? fresh + ' new this week' : latest ? 'Latest video ' + ago(latest.published) : 'No videos yet';
@@ -128,7 +144,7 @@ export function renderChannel(id, tab = 'videos') {
     list = (S.feeds[id] || []).slice().sort(byNewest);
     if (chSort === 'old') list.reverse();
   }
-  list = list.filter((v) => !isBlocked(v.id) && !(S.mem.hideWatched && isDone(v.id)));
+  list = list.filter((x) => allowed({ ...x, ch: c }) && !(S.mem.hideWatched && isDone(x.id)));
   mount(head, bar,
     section('', list.length ? list.map((v) => videoRow({ ...v, ch: c }, { channel: false })) : note('No videos to show.')),
     h('p', { class: 'end', text: chSort === 'top' ? 'These are this channel’s most-watched videos of all time.' : 'These are the channel’s latest videos.' }));
@@ -167,19 +183,19 @@ export function renderPlaylist(chId, plId) {
     return mount(h('a', { class: 'back', href: '#/channel/' + chId + '/playlists' }, '← ' + title(c.title) + ' · Playlists'), note('Getting the playlist…'));
   }
   const p = S.playlists[chId].find((x) => x.id === plId) || { id: plId, title: 'Playlist', count: null, kind: 'playlist' };
-  const vids = S.plVideos[plId].filter((v) => !isBlocked(v.id) && !(S.mem.hideWatched && isDone(v.id)));
+  const vids = S.plVideos[plId].filter((x) => allowed({ ...x, ch: channelById(x.channelId) || c }) && !(S.mem.hideWatched && isDone(x.id)));
   const total = p.count || S.plVideos[plId].length;
   mount(
     h('header', { class: 'chhead' },
       h('a', { class: 'back', href: '#/channel/' + chId + '/playlists' }, '← ' + title(c.title) + ' · Playlists'),
       h('h1', { text: title(p.title) }),
       h('p', { class: 'date', text: [p.kind === 'series' ? 'Series' : 'Playlist', total ? total + (total === 1 ? ' video' : ' videos') : ''].filter(Boolean).join(' · ') })),
-    section('', vids.length ? vids.map((v) => videoRow({ ...v, ch: channelById(v.channelId) || c, chTitle: v.author }, { channel: false })) : note('No videos to show.')),
+    section('', vids.length ? vids.map((v) => videoRow({ ...v, ch: channelById(v.channelId) || c, chTitle: v.author }, { channel: false, plId })) : note('No videos to show.')),
     h('p', { class: 'end', text: total > S.plVideos[plId].length ? 'Showing the first ' + S.plVideos[plId].length + ' of ' + total + ' videos in this playlist.' : 'That’s the end of the playlist.' }));
 }
 
 /* ---------- Video ---------- */
-export function renderVideo(id) {
+export function renderVideo(id, plId = '') {
   if (!S.loaded) return loading();
   const v = findVideo(id);
   if (!v) return mount(h('div', { class: 'empty' }, h('h1', { text: 'That video isn’t here.' }), h('a', { class: 'btn', href: '#/' }, 'Back to today')));
@@ -189,20 +205,38 @@ export function renderVideo(id) {
   const meta = [chName, fmtLen(len), v.published && ago(v.published)].filter(Boolean).join(' · ');
   const tooLong = left != null && len && len / 60 > left;
   const isFav = S.cfg.favourites.some((f) => f.videoId === id);
-  const act = [h('button', { class: 'btn', onclick: () => hooks.play(v) }, w && !w.done && w.t > 10 ? 'Continue' : w && w.done ? 'Watch again' : 'Play')];
+  const act = [h('button', { class: 'btn', onclick: () => hooks.play(v, plId) }, w && !w.done && w.t > 10 ? 'Continue' : w && w.done ? 'Watch again' : 'Play')];
   if (S.pin) act.push(h('button', { class: 'quiet', onclick: async () => {
     const i = S.cfg.favourites.findIndex((f) => f.videoId === id);
     if (i >= 0) S.cfg.favourites.splice(i, 1); else S.cfg.favourites.push({ videoId: id, title: v.title, channelTitle: chName || '', description: v.description || '', published: v.published || '' });
     await save(); hooks.rerender();
   } }, isFav ? '★ Remove bookmark' : '☆ Bookmark'));
+  const st = settings();
+  if (S.pin && st.picks.on) {
+    const picked = S.cfg.picks.some((p) => p.videoId === id);
+    act.push(h('button', { class: 'quiet', onclick: async () => {
+      const i = S.cfg.picks.findIndex((p) => p.videoId === id);
+      if (i >= 0) S.cfg.picks.splice(i, 1); else S.cfg.picks.unshift({ videoId: id, title: v.title, channelTitle: chName || '', description: v.description || '', published: v.published || '' });
+      await save(); hooks.rerender();
+    } }, picked ? 'Unpin from Today' : 'Pin to Today'));
+  }
+  if (S.pin && st.hideVideo.on) {
+    act.push(h('button', { class: 'quiet danger', onclick: async () => {
+      if (!confirm('Hide "' + title(v.title) + '" for good? You can bring it back in the parent area (Curate).')) return;
+      S.cfg.hidden.push({ videoId: id, title: v.title });
+      await save(); history.back();
+    } }, 'Hide this video'));
+  }
+  const usesShow = st.shows.on && showsUsed() < showsAllowed() ? 'This will use 1 of today’s ' + showsAllowed() + ' shows.' : null;
   mount(
-    h('a', { class: 'back', href: v.ch ? '#/channel/' + v.ch.id : '#/' }, '← ' + (v.ch ? title(v.ch.title) : 'Today')),
+    h('a', { class: 'back', href: plId && v.ch ? '#/playlist/' + v.ch.id + '/' + plId : v.ch ? '#/channel/' + v.ch.id : '#/' }, '← ' + (plId ? 'Playlist' : v.ch ? title(v.ch.title) : 'Today')),
     h('article', { class: 'vpage' },
       h('div', { class: 'vstill' }, thumbImg(id, true)),
       h('div', { class: 'vinfo' },
         h('h1', { text: title(v.title) }),
         h('p', { class: 'rmeta', text: meta }),
         tooLong ? h('p', { class: 'status', text: 'This one is longer than the time left today.' }) : left != null ? h('p', { class: 'status', text: 'About ' + left + (left === 1 ? ' minute' : ' minutes') + ' left today.' }) : null,
+        usesShow ? h('p', { class: 'status', text: usesShow }) : null,
         h('div', { class: 'actions' }, act),
         v.description ? h('div', { class: 'desc' }, blurb(v.description).split('\n').map((p) => h('p', { text: p }))) : null)));
 }
@@ -210,7 +244,7 @@ export function renderVideo(id) {
 /* ---------- Bookmarks ---------- */
 export function renderBookmarks() {
   if (!S.loaded) return loading();
-  const items = S.cfg.favourites.slice().reverse().map((f) => findVideo(f.videoId)).filter(Boolean).filter((v) => !isBlocked(v.id));
+  const items = S.cfg.favourites.slice().reverse().map((f) => findVideo(f.videoId)).filter(Boolean).filter((x) => allowed(x, { curated: true }));
   mount(
     h('header', { class: 'hello' }, h('h1', { text: 'Bookmarks' }), h('p', { class: 'date', text: 'Videos a parent saved for you.' })),
     section('', items.length ? items.map((v) => videoRow(v)) : note('Nothing bookmarked yet.')));

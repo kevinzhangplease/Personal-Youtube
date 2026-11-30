@@ -1,9 +1,12 @@
 import { $, title, blurb } from './ui.js';
-import { S, api, loadAll, loadLocal, saveLocal, getTheme, overLimit } from './store.js';
+import { S, api, loadAll, loadLocal, saveLocal, getTheme, closedState, settings, windNow, channelById, allowed } from './store.js';
+import { nextAfter } from './rules.js';
+import { applyDeviceMode } from './tv.js';
+import { setSettingsHooks } from './settings-ui.js';
 import { renderToday, renderLibrary, renderChannel, renderPlaylist, renderVideo, renderBookmarks, setHooks } from './views.js';
-import { openPlayer, closePlayer, initPlayerControls, isOpen } from './player.js';
+import { openPlayer, closePlayer, initPlayerControls, isOpen, playerBack, applyVolumeCap } from './player.js';
 import { THEMES } from './themes.js';
-import { initAppearance, isOpen as themeOpen } from './appearance.js';
+import { initAppearance, isOpen as themeOpen, closePop } from './appearance.js';
 import { initParent, askPin, openManage, lockParent, setParentHooks } from './parent.js';
 
 /* ---------- theme + clock ---------- */
@@ -12,6 +15,7 @@ function applyTheme() {
   const evening = mins >= 17 * 60 + 30 || mins < 6 * 60 + 30;
   document.documentElement.dataset.theme = pref === 'auto' ? (evening ? 'evening' : 'paper') : THEMES.includes(pref) ? pref : 'paper';
   $('clock').textContent = d.toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' });
+  if (windNow(d)) document.documentElement.dataset.wind = '1'; else delete document.documentElement.dataset.wind;   // evening wind-down
 }
 
 /* ---------- routing ---------- */
@@ -27,7 +31,7 @@ function render() {
   });
   $('navBookmarks').hidden = !S.cfg.favourites.length;
   $('btnManage').hidden = !S.pin; $('btnLock').hidden = !!S.pin;
-  ({ today: renderToday, library: renderLibrary, channel: () => renderChannel(arg, arg2 === 'playlists' ? 'playlists' : 'videos'), playlist: () => renderPlaylist(arg, arg2), video: () => renderVideo(arg), bookmarks: renderBookmarks }[name] || renderToday)();
+  ({ today: renderToday, library: renderLibrary, channel: () => renderChannel(arg, arg2 === 'playlists' ? 'playlists' : 'videos'), playlist: () => renderPlaylist(arg, arg2), video: () => renderVideo(arg, arg2), bookmarks: renderBookmarks }[name] || renderToday)();
   syncClosed();
 }
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -60,29 +64,86 @@ async function turnPage() {
 
 const rerender = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };
 
-/* ---------- limit / closed screen ---------- */
+/* ---------- the library resting (quiet hours, daily limits) ---------- */
+const CLOSED_TEXT = {
+  quiet: (s) => ({ eyebrow: 'Quiet time', title: 'The library is resting.', msg: 'It opens again at ' + s.opensAt + '.' }),
+  minutes: () => ({ eyebrow: 'For today', title: 'The library is resting.', msg: 'That’s enough for today. See you tomorrow.' }),
+  shows: () => ({ eyebrow: 'For today', title: 'That was the last show.', msg: 'You’ve watched all of today’s shows. See you tomorrow.' }),
+};
+let closedReason = '';
 function syncClosed() {
   $('tuParent').hidden = !S.cfg.pinRequired;   // without a PIN, kids could use it to skip the limit
-  $('closed').hidden = !(S.loaded && overLimit());
+  const s = S.loaded ? closedState() : { closed: false };
+  closedReason = s.closed ? s.reason : '';
+  if (s.closed) { const t = CLOSED_TEXT[s.reason](s); $('closedEyebrow').textContent = t.eyebrow; $('closedTitle').textContent = t.title; $('closedMsg').textContent = t.msg; }
+  $('closed').hidden = !(s.closed && $('endcard').hidden && !isOpen());   // the end card and the break come first
 }
 $('tuParent').addEventListener('click', () => askPin(() => {
-  if (S.cfg.dailyMinutes > 0 && confirm('Give 15 more minutes today?\n\nOK = yes, 15 more minutes\nCancel = open parent settings instead')) {
+  if (closedReason === 'minutes' && S.cfg.dailyMinutes > 0 && confirm('Give 15 more minutes today?\n\nOK = yes, 15 more minutes\nCancel = open parent settings instead')) {
     S.mem.usage.extraMins = (S.mem.usage.extraMins || 0) + 15; saveLocal(); syncClosed();
+  } else if (closedReason === 'shows' && confirm('Allow one more show today?\n\nOK = yes, one more show\nCancel = open parent settings instead')) {
+    S.mem.usage.extraShows = (S.mem.usage.extraShows || 0) + 1; saveLocal(); syncClosed();
   } else openManage();
 }));
 
-/* ---------- playback ---------- */
-function play(v) {
+/* ---------- playback, the end of a show, and the little break ---------- */
+const fmtMS = (ms) => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const breakLeft = () => Math.max(0, (S.mem.breakUntil || 0) - Date.now());
+let breakTimer = 0;
+
+function runBreak() {
+  clearInterval(breakTimer);
+  const step = () => {
+    const left = breakLeft();
+    if (left > 0) { $('breakBox').hidden = false; $('endActions').hidden = true; $('breakTime').textContent = fmtMS(left); }
+    else { clearInterval(breakTimer); $('breakBox').hidden = true; $('endActions').hidden = false; $('endBack').focus(); }
+  };
+  step();
+  if (breakLeft() > 0) { $('breakSkip').hidden = false; breakTimer = setInterval(step, 1000); }
+}
+
+function showEnd(vid) {
+  const st = settings();
+  $('endTitle').textContent = title(vid && vid.title);
+  const nx = $('endNext'); nx.hidden = true;                    // a suggestion the child must choose; never plays by itself
+  if (st.nextEpisode.on && S.playCtx && vid) {
+    const list = S.plVideos[S.playCtx] || [];
+    let next = nextAfter(list, vid.id);
+    while (next && !allowed({ ...next, ch: channelById(next.channelId) })) next = nextAfter(list, next.id);
+    if (next) { nx.hidden = false; nx.textContent = 'Next in this playlist: ' + title(next.title); nx.href = '#/video/' + next.id + '/' + S.playCtx; }
+  }
+  if (st.breaks.on) { S.mem.breakUntil = Date.now() + st.breaks.minutes * 60000; saveLocal(); }
+  $('endcard').hidden = false; runBreak();
+}
+const closeEnd = () => { $('endcard').hidden = true; syncClosed(); };
+$('endBack').addEventListener('click', closeEnd);
+$('endNext').addEventListener('click', closeEnd);
+$('breakSkip').addEventListener('click', () => askPin(() => { S.mem.breakUntil = 0; saveLocal(); runBreak(); }));
+
+function play(v, plId = '') {
+  if (breakLeft() > 0) { $('endcard').hidden = false; runBreak(); return; }   // still on a break
+  S.playCtx = plId;
   openPlayer(v, (reason, vid) => {
-    if (reason === 'ended') { $('endTitle').textContent = title(vid && vid.title); $('endcard').hidden = false; $('endBack').focus(); }
+    if (reason === 'ended') showEnd(vid);
     rerender();
   });
 }
-$('endBack').addEventListener('click', () => { $('endcard').hidden = true; });
+
+/* ---------- the remote's Back button (also used by the Android TV app) ---------- */
+window.tvBack = () => {
+  if (themeOpen()) { closePop(); return true; }
+  if (!$('pinDlg').hidden) { $('pinCancel').click(); return true; }
+  if (!$('parent').hidden) { $('pDone').click(); return true; }
+  if (isOpen()) return playerBack();
+  if (!$('endcard').hidden) { if (breakLeft() <= 0) closeEnd(); return true; }
+  if (route().name !== 'today') { history.back(); return true; }
+  return false;   // already home: let the app decide (the TV app exits)
+};
+document.addEventListener('keydown', (e) => { if (e.key === 'GoBack' || e.key === 'BrowserBack') { if (window.tvBack()) e.preventDefault(); } });
 
 /* ---------- keyboard: arrows move through the page, Esc goes back ---------- */
 document.addEventListener('keydown', (e) => {
-  if (isOpen() || themeOpen() || !$('pinDlg').hidden || !$('parent').hidden || !$('closed').hidden) return;
+  if (isOpen() || themeOpen() || !$('pinDlg').hidden || !$('parent').hidden || !$('closed').hidden || !$('endcard').hidden) return;
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
     const els = [...document.querySelectorAll('#nav a, #topright button, #view a, #view button')].filter((el) => !el.hidden && el.offsetParent !== null);
@@ -93,10 +154,11 @@ document.addEventListener('keydown', (e) => {
 });
 
 /* ---------- start ---------- */
-loadLocal(); applyTheme(); setInterval(applyTheme, 30000);
+loadLocal(); applyDeviceMode(); applyTheme(); setInterval(() => { applyTheme(); syncClosed(); applyVolumeCap(); }, 30000);
 initPlayerControls(); initParent(); initAppearance(applyTheme);
 setHooks({ rerender, play });
 setParentHooks({ changed: rerender, locked: rerender, theme: applyTheme });
+setSettingsHooks({ deviceChanged: () => { applyDeviceMode(); render(); }, settingsChanged: () => { applyTheme(); applyVolumeCap(); syncClosed(); } });
 $('btnLock').addEventListener('click', () => askPin(openManage));
 $('btnManage').addEventListener('click', openManage);
 window.addEventListener('hashchange', turnPage);
@@ -107,6 +169,16 @@ async function autoRefresh() {
   if (!S.cfg.channels.some(stale)) return;
   try { const j = await api('/api/refresh', { method: 'POST' }); if (j.updated) { S.cfg = await api('/api/config'); rerender(); } } catch {}
 }
-loadAll().then(() => { render(); reveal(); autoRefresh(); });
+let lastLoad = Date.now();
+loadAll().then(() => { lastLoad = Date.now(); applyTheme(); applyVolumeCap(); render(); reveal(); autoRefresh(); if (breakLeft() > 0) { $('endTitle').textContent = ''; $('endcard').hidden = false; runBreak(); } });
+
+// Coming back to the page after a while: fetch the latest list (switchable per device).
+function refreshOnReturn() {
+  if (document.hidden || S.mem.device.refreshOnReturn === false || Date.now() - lastLoad < 120000 || isOpen() || !$('parent').hidden) return;
+  lastLoad = Date.now();
+  loadAll().then(rerender);
+}
+document.addEventListener('visibilitychange', refreshOnReturn);
+window.addEventListener('focus', refreshOnReturn);
 setInterval(autoRefresh, 6 * 3600 * 1000);
 requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('ready')));

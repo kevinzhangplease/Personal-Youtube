@@ -384,3 +384,49 @@ input[type=text],input[type=password],input[type=number],select{box-shadow:inset
 #optsPanel{box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 16px 36px rgba(0,0,0,.5)}
 #seek{box-shadow:inset 0 1px 2px rgba(0,0,0,.5),0 1px 0 rgba(255,255,255,.08)}
 #seekFill{box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+
+/* ---------- parent: new settings rows, curate, activity ---------- */
+.srow{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);padding:var(--s2) 0;border-bottom:1px solid var(--line);box-shadow:0 1px 0 var(--hl);flex-wrap:wrap}
+.slabel{flex:1 1 18rem;min-width:0}
+.sctl,.sctl-in{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
+.small{font-size:var(--step--1)}
+.numfield input{width:5.5rem;text-align:center}
+.wide{width:min(26rem,100%)}
+.ranges{padding:var(--s2) 0 var(--s1);display:grid;gap:var(--s1)}
+.range{display:flex;gap:.75rem;align-items:center;flex-wrap:wrap}
+input[type=time]{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:.55rem .75rem;box-shadow:inset 0 1px 3px rgba(var(--shadow-rgb),.18)}
+.spread{justify-content:space-between;margin-top:var(--s3)}
+.item.review{align-items:flex-start}
+.revbody{flex:1;min-width:10rem}
+.revbody .name{font-family:var(--serif);font-size:1.05rem}
+.time{min-width:4.5rem}
+
+/* PIN number pad */
+.keypad{display:grid;grid-template-columns:repeat(3,4.2rem);gap:var(--s1)}
+.keypad .key{border:0;border-radius:var(--radius);padding:.9rem 0;font-size:1.25rem;background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0)),var(--surface);box-shadow:inset 0 1px 0 var(--hl),0 1px 2px rgba(var(--shadow-rgb),.25)}
+.keypad .key:active{transform:translateY(1px);box-shadow:inset 0 1px 3px rgba(var(--shadow-rgb),.3)}
+
+/* the little break */
+.breath{width:7rem;height:7rem;margin:var(--s3) auto;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.45),rgba(255,255,255,0) 60%),var(--accent);opacity:.8;animation:breathe 9s ease-in-out infinite;box-shadow:0 8px 24px -6px rgba(var(--shadow-rgb),.5)}
+@keyframes breathe{0%,100%{transform:scale(.8)}50%{transform:scale(1.15)}}
+#breakTime{font-variant-numeric:lining-nums tabular-nums;font-size:1.4rem;margin:0 0 var(--s2)}
+#endActions{display:flex;flex-direction:column;gap:var(--s2);align-items:center;margin-top:var(--s4)}
+#endActions .btn,#endActions .quiet{margin:0}
+.screen:not([hidden]) .screen-inner>:nth-child(5){animation-delay:2600ms}
+
+/* evening wind-down: softer, warmer, lower contrast */
+html[data-wind] #view,html[data-wind] #top{filter:sepia(.22) saturate(.85) brightness(.95)}
+
+/* TV mode: bigger, clearer focus for a remote control */
+html[data-tv] :focus-visible{outline:4px solid var(--accent);outline-offset:4px;box-shadow:0 0 0 8px rgba(var(--shadow-rgb),.18)}
+html[data-tv] .row:focus-visible{outline-offset:-4px;background:var(--surface)}
+html[data-tv] body{cursor:none}
+html[data-tv][data-hidelock] #btnLock{display:none}
+
+/* light effects: for slower devices (no shadows, grain, blur or fancy motion) */
+html[data-lite]{--grain:none;--vignette:none;--lift:none}
+html[data-lite] *{box-shadow:none!important;text-shadow:none!important;backdrop-filter:none!important}
+html[data-lite] .rthumb::after,html[data-lite] .vstill::after{display:none}
+html[data-lite] .btn,html[data-lite] #row #cPlay,html[data-lite] #coverPlay{background-image:none}
+
+.ranges .quiet{justify-self:start}

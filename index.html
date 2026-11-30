@@ -81,22 +81,31 @@ var ok=['paper','sage','sky','evening','midnight'];document.documentElement.data
   </div>
 </section>
 
-<!-- End of a video -->
+<!-- End of a video (and the little break) -->
 <section id="endcard" class="screen" hidden>
   <div class="screen-inner">
     <p class="eyebrow">That’s the end</p>
     <h1>Well watched.</h1>
     <p id="endTitle" class="muted"></p>
-    <a href="#/" id="endBack" class="btn">Back to today</a>
+    <div id="breakBox" hidden>
+      <div class="breath" aria-hidden="true"></div>
+      <p id="breakMsg">Time for a little break. Stretch, and sip some water.</p>
+      <p id="breakTime" class="muted"></p>
+      <button id="breakSkip" class="quiet" hidden>Skip break (parent)</button>
+    </div>
+    <div id="endActions">
+      <a href="#/" id="endBack" class="btn">Back to today</a>
+      <a href="#/" id="endNext" class="quiet" hidden></a>
+    </div>
   </div>
 </section>
 
 <!-- Library resting (limit reached) -->
 <section id="closed" class="screen" hidden>
   <div class="screen-inner">
-    <p class="eyebrow">For today</p>
-    <h1>The library is resting.</h1>
-    <p class="muted">That’s enough for today. See you tomorrow.</p>
+    <p class="eyebrow" id="closedEyebrow">For today</p>
+    <h1 id="closedTitle">The library is resting.</h1>
+    <p class="muted" id="closedMsg">That’s enough for today. See you tomorrow.</p>
     <button id="tuParent" class="quiet">Parent</button>
   </div>
 </section>
@@ -108,6 +117,7 @@ var ok=['paper','sage','sky','evening','midnight'];document.documentElement.data
     <p id="pinHelp" class="muted"></p>
     <input id="pin1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="PIN" autocomplete="off">
     <input id="pin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="Repeat PIN" autocomplete="off" hidden>
+    <div id="keypad" class="keypad" hidden></div>
     <div id="pinErr" class="err"></div>
     <div class="btns"><button type="button" id="pinCancel" class="quiet">Cancel</button><button type="submit" class="btn">OK</button></div>
   </form>
@@ -120,6 +130,8 @@ var ok=['paper','sage','sky','evening','midnight'];document.documentElement.data
     <div class="panelhead"><h1>Parent area</h1><div><button id="pLock" class="quiet">Lock</button> <button id="pDone" class="btn">Done</button></div></div>
     <nav class="ptabs" role="tablist" aria-label="Parent sections">
       <button role="tab" data-pane="library" aria-selected="true">Library</button>
+      <button role="tab" data-pane="curate" aria-selected="false">Curate</button>
+      <button role="tab" data-pane="activity" aria-selected="false">Activity</button>
       <button role="tab" data-pane="settings" aria-selected="false">Settings</button>
     </nav>
     <div id="saved" class="muted" aria-live="polite"></div>
@@ -144,6 +156,9 @@ var ok=['paper','sage','sky','evening','midnight'];document.documentElement.data
       <div id="favList"></div>
     </div>
 
+    <div id="paneCurate" hidden><div id="curateRoot"></div></div>
+    <div id="paneActivity" hidden><div id="activityRoot"></div></div>
+
     <div id="paneSettings" hidden>
       <h2 class="first">Voice narration</h2>
       <p class="muted">Before each video, a calm voice reads out the title, the channel and a short description. It uses the voices built into this computer, so it works offline and sends nothing anywhere. Set per device.</p>
@@ -158,6 +173,8 @@ var ok=['paper','sage','sky','evening','midnight'];document.documentElement.data
       </div>
       <p class="muted" id="usage"></p>
       <button id="resetToday" class="quiet">Reset today’s time</button>
+
+      <div id="settingsExtra"></div>
 
       <div id="pinSection"><h2>Change PIN</h2>
       <form id="newPinForm" class="row2"><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="New PIN (4–8 digits)" autocomplete="off"><button class="quiet" type="submit">Change PIN</button></form></div>

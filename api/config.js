@@ -23,11 +23,35 @@ function makePin(pin) {
   const salt = crypto.randomBytes(16).toString('hex');
   return { salt, hash: hashPin(pin, salt) };
 }
+const B = (v, d) => (typeof v === 'boolean' ? v : d);
+const N = (v, d, lo, hi) => { v = Math.round(Number(v)); return Number.isFinite(v) ? Math.min(Math.max(v, lo), hi) : d; };
+const HM = /^\d{1,2}:\d{2}$/;
+const DEFAULT_WORDS = ['live', 'livestream', '24/7', 'hour', 'hours', 'marathon', 'compilation'];
+
+// Parent settings that apply to every device. Anything missing falls back to a default.
+function cleanSettings(s) {
+  const g = (k) => (s && typeof s[k] === 'object' && s[k]) || {};
+  const words = (Array.isArray(g('marathon').words) ? g('marathon').words : DEFAULT_WORDS).map((w) => str(w, 40).trim()).filter(Boolean).slice(0, 40);
+  const ranges = (Array.isArray(g('quiet').ranges) ? g('quiet').ranges : [{ from: '19:30', to: '07:00' }])
+    .filter((r) => r && HM.test(r.from) && HM.test(r.to)).slice(0, 6).map((r) => ({ from: r.from, to: r.to }));
+  return {
+    marathon: { on: B(g('marathon').on, false), words, maxMinutes: N(g('marathon').maxMinutes, 0, 0, 600) },
+    review: { on: B(g('review').on, false) },
+    hideVideo: { on: B(g('hideVideo').on, true) },
+    picks: { on: B(g('picks').on, true) },
+    nextEpisode: { on: B(g('nextEpisode').on, true) },
+    shows: { on: B(g('shows').on, false), perDay: N(g('shows').perDay, 3, 1, 20) },
+    quiet: { on: B(g('quiet').on, false), ranges },
+    breaks: { on: B(g('breaks').on, false), minutes: N(g('breaks').minutes, 2, 1, 15) },
+    wind: { on: B(g('wind').on, false), minutesBefore: N(g('wind').minutesBefore, 30, 5, 180), volume: N(g('wind').volume, 70, 10, 100) },
+  };
+}
+
 const validPin = (p) => /^\d{4,8}$/.test(String(p || ''));
 
 function publicView(cfg) {
   const { pin, ...rest } = cfg;
-  return { ...rest, hasPin: !!pin, pinRequired: PIN_REQUIRED };
+  return { ...rest, approved: cfg.approved || [], hidden: cfg.hidden || [], picks: cfg.picks || [], settings: cleanSettings(cfg.settings), hasPin: !!pin, pinRequired: PIN_REQUIRED };
 }
 
 // Accept only the shapes we expect, trimmed to sane sizes.
@@ -49,6 +73,7 @@ function clean(body, old) {
       description: str(c.description, 400),
       checkedAt: Number(c.checkedAt) > 0 ? Number(c.checkedAt) : 0,
       categoryId: catIds.has(c.categoryId) ? c.categoryId : '',
+      mode: c.mode === 'review' ? 'review' : 'auto',
     });
   }
   const favourites = [];
@@ -58,12 +83,19 @@ function clean(body, old) {
     seenV.add(f.videoId);
     favourites.push({ videoId: f.videoId, title: str(f.title, 200), channelTitle: str(f.channelTitle, 100), description: str(f.description, 600), published: str(f.published, 40) });
   }
+  // Curation lists. A client that doesn't send one (an older cached page) must not wipe it.
+  const approved = body.approved === undefined ? (old.approved || []) : [...new Set((Array.isArray(body.approved) ? body.approved : []).filter((x) => VID_ID.test(x || '')))].slice(0, 5000);
+  const hidden = body.hidden === undefined ? (old.hidden || []) : (Array.isArray(body.hidden) ? body.hidden : []).filter((x) => x && VID_ID.test(x.videoId || '')).slice(0, 500).map((x) => ({ videoId: x.videoId, title: str(x.title, 200) }));
+  const picks = body.picks === undefined ? (old.picks || []) : (Array.isArray(body.picks) ? body.picks : []).filter((x) => x && VID_ID.test(x.videoId || '')).slice(0, 60)
+    .map((x) => ({ videoId: x.videoId, title: str(x.title, 200), channelTitle: str(x.channelTitle, 100), description: str(x.description, 600), published: str(x.published, 40) }));
+  const settings = body.settings === undefined ? cleanSettings(old.settings) : cleanSettings(body.settings);
   const dm = Math.round(Number(body.dailyMinutes));
   return {
     pin: old.pin,
     categories,
     channels,
     favourites,
+    approved, hidden, picks, settings,
     dailyMinutes: Number.isFinite(dm) ? Math.min(Math.max(dm, 0), 1440) : 0,
   };
 }

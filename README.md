@@ -1,22 +1,41 @@
 # Kids Videos
 
-A calm YouTube page for the TV: only channels you add, no Shorts, no search, no suggestions, no comments.
+A calm, book-like YouTube page for the TV: only the channels you add, no Shorts, no search, no suggestions, no comments.
+Live at the Vercel address for this project; the library (channels, categories, settings) is saved online, so a laptop, a phone and a TV all share it.
 
 ## Using it
-- Open the site on the laptop plugged into the TV, press **F11** for full screen.
-- Tap the 🔒 (top right). First time, it asks you to **create a parent PIN**.
-- **Add a channel:** paste a channel link or `@handle`, pick a category, tap *Add channel*.
-- **Favourites:** paste a video link (or tap ★ on a video while parent mode is on). Each channel only shows its ~15 newest videos, so favourites keep older ones around.
-- **Daily time limit:** set minutes per day in the parent area. Counted per device. At the limit the screen says "All done for today"; a parent can enter the PIN to grant 15 more minutes.
-- Watched videos get a ✓ (and can be hidden with *Hide watched*); partly watched ones resume where they left off. This is remembered per device.
+- Open the site on the laptop plugged into the TV and press **F11** for full screen.
+- Tap 🔒 (top right) to open the **parent area**. (A PIN can be switched on later; see "PIN" below.)
+- Pick a video, read about it, press **Play**. A title card reads the title, channel and description aloud first.
+- The **Aa** button (top right) changes the look: Paper, Sage, Sky, Evening, Midnight, or Automatic.
 
-Keyboard in the player: Space = play/pause, ← → = 10 seconds, ↑ ↓ = volume, F = full screen, Esc/Backspace = back.
+## The parent area
+| Tab | What it does |
+|---|---|
+| **Library** | Add a channel (paste a link or `@handle`) or a bookmarked video. Choose each channel's category and whether it is *Automatic* or *Review first*. |
+| **Curate** | Approve or hide videos from *Review first* channels; see what is pinned to Today; unhide videos. |
+| **Activity** | A diary of what was watched on this device (kept on the device, never sent anywhere). |
+| **Settings** | Everything below. Every item is a switch you can turn on or off, with its numbers adjustable. |
+
+### Settings (synced to every device)
+- **Shows per day** — a show counts after a minute of watching; shown as dots on Today.
+- **Quiet hours** — the library "rests" at set times (ranges may run past midnight).
+- **Break between shows** — a calm pause screen after each show.
+- **Evening wind-down** — softer colours and a volume cap shortly before quiet hours begin.
+- **Filter long videos and livestreams** — by title words and/or a longest length (length is known after a first play).
+- **Review-first channels**, **Hide-this-video button**, **Picks on Today**, **Suggest the next episode** (a button only; never autoplays).
+- **Daily time limit** — minutes per day.
+
+### Settings (this device only)
+Voice narration (on/off, voice, pace), activity diary, refresh-on-return, **TV mode**, **light effects**, hide the parent lock on a TV.
 
 ## How it works
-- `index.html`, `styles.css`, `js/` (modules: screens, player, parent area, shared state) — the page.
-- `api/feed.js` — reads each channel's public "Videos" feed (regular videos only, so Shorts never appear).
-- `api/resolve.js` — turns a pasted link/handle into a channel or video.
-- `api/config.js` + `api/_store.js` — saves the channel list (private Vercel Blob file) and checks the PIN.
+- `index.html`, `styles.css`, `js/` — the site (plain modules, no build step).
+  `js/rules.js` holds the pure rules (quiet hours, filters); `js/views.js` the screens; `js/player.js` the locked-down player and title card;
+  `js/parent.js`, `js/curate.js`, `js/settings-ui.js` the parent area; `js/tv.js` Google TV / remote support.
+- `api/` — small server functions: `feed` (channel and playlist videos, regular videos only so no Shorts), `playlists`, `resolve`
+  (turns a link into a channel or video), `refresh` (keeps channel names/pictures/descriptions fresh), `config` (saves the library; checks the PIN).
+- No YouTube account or API key is used. The video player is YouTube's own embed, covered so nothing in it can be clicked.
 
 ## Run locally
 ```bash
@@ -25,11 +44,21 @@ npm run dev        # http://localhost:3000, settings saved in .data/
 ```
 
 ## Deploy (Vercel, free Hobby plan)
-Import the repo in Vercel, add a **Blob** store under Storage (set to *Private*), and connect it to the project. That sets `BLOB_READ_WRITE_TOKEN` automatically.
+Import the repo in Vercel and connect a **private Blob** store to it (this sets `BLOB_READ_WRITE_TOKEN`). The site deploys from `main`.
+
+## PIN
+The parent PIN is switched off while testing. Set the environment variable `REQUIRE_PIN=1` on the server to turn it back on.
+An on-screen number pad appears in the PIN box on touch screens and in TV mode.
+
+## Google TV
+**TV mode** (Settings → This device, or `?tv=1` in the address) gives a bigger focus highlight, remote Play/Pause/Rewind/Fast-forward keys and a Back button
+handler (`window.tvBack()`), hides the parent lock, and turns on light effects. A small Android wrapper app is the planned way to run it on a Google TV projector.
+
+## Tests
+See `tests/README.md` (`bash tests/run-all.sh`).
 
 ## Limits
-- YouTube's player briefly shows its own title at the start; it can't be clicked.
+- Each channel shows about its 15 newest videos (plus its 15 most-watched); long playlists show their first 15.
+- Video lengths appear only after a video has been played once on a device.
 - The PIN keeps kids out of settings; it is not a security system. Don't share the web address widely.
-
-## Live site
-Deployed from the `main` branch on Vercel.
+- Voice narration uses the device's built-in voices, so quality varies by browser and computer.

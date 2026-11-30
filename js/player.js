@@ -1,10 +1,11 @@
 // The locked-down player: YouTube's own player underneath, our own glass and controls on top.
 import { $, fmtTime, fmtLen, thumbUrl, title, blurb, brief } from './ui.js';
-import { S, saveLocal, limitSecs, overLimit } from './store.js';
+import { S, saveLocal, limitSecs, overLimit, closedState, settings, windNow, logShow } from './store.js';
 import { speak, supported as speechSupported, buildScript, briefDesc } from './narrator.js';
 
 let yt = null, ytReady = null, cur = null, onClose = () => {};
 let ticker = 0, lastSave = 0, uiTimer = 0, warned = false, state = -1, stall = 0, applied = false;
+let played = 0, counted = false, actEntry = null, quietNoted = false;
 let introRun = 0, introActive = false, ready = false, started = false, closing = false, resumeAt = 0, narr = null, userMuted = false;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const RATES = [0.75, 1, 1.25, 1.5];
@@ -33,6 +34,7 @@ export const isOpen = () => !$('player').hidden;
 export async function openPlayer(v, closeCb) {
   if (overLimit()) return closeCb('limit');
   cur = v; onClose = closeCb; warned = false; state = UNSTARTED; applied = false; ready = false; started = false; closing = false;
+  played = 0; counted = false; actEntry = null; quietNoted = false;
   closeOpts(); syncOptsUI();
   const w = S.mem.watched[v.id];
   resumeAt = w && !w.done && w.t > 10 ? Math.floor(w.t - 3) : 0;
@@ -61,6 +63,7 @@ function maybeStart() {
   started = true;
   if (reduced()) yt.loadVideoById({ videoId: cur.id, startSeconds: resumeAt });
   else { try { if (!userMuted) yt.unMute(); } catch {} yt.playVideo(); }
+  applyVolumeCap();
   clearInterval(ticker); ticker = setInterval(tick, 500);
   clearTimeout(stall); stall = setTimeout(() => { if (cur && state !== PLAYING) showMsg('Still loading… is the internet working?'); }, 25000);
 }
@@ -183,12 +186,26 @@ function tick() {
   const t = yt.getCurrentTime() || 0, d = yt.getDuration() || 0;
   if (d) { $('seekFill').style.width = (t / d) * 100 + '%'; $('time').textContent = fmtTime(t) + ' / ' + fmtTime(d); }
   if (state === PLAYING) {
-    S.mem.usage.secs += 0.5; saveProgress(false);
+    S.mem.usage.secs += 0.5; played += 0.5; saveProgress(false);
+    if (!counted && played >= 60) { counted = true; S.mem.usage.shows = (S.mem.usage.shows || 0) + 1; actEntry = logShow(cur); saveLocal(); }
+    if (actEntry) actEntry.secs = Math.round(played);
+    if (Math.round(played * 2) % 20 === 0) applyVolumeCap();
+    if (!quietNoted && closedState().reason === 'quiet') { quietNoted = true; showToast('Quiet time has started. This is the last show for now.'); }
     const left = limitSecs() - S.mem.usage.secs;
     if (isFinite(left) && left <= 60 && left > 0 && !warned) { warned = true; showToast('One minute left today'); }
     if (left <= 0) { saveLocal(); closePlayer('limit'); }
   }
 }
+
+// Evening wind-down: the volume slider can't go above the cap.
+export function applyVolumeCap() {
+  const cap = windNow() ? settings().wind.volume : 100;
+  $('cVol').max = String(cap);
+  if (+$('cVol').value > cap) $('cVol').value = String(cap);
+  try { if (yt && yt.getVolume && yt.getVolume() > cap) yt.setVolume(cap); } catch {}
+}
+// The remote's Back button: close the options panel first, otherwise leave the video.
+export function playerBack() { if (optsOpen()) { closeOpts(); return true; } if (!isOpen()) return false; closePlayer('back'); return true; }
 
 const toggle = () => { if (!yt) return; state === PLAYING || state === BUFFERING ? yt.pauseVideo() : yt.playVideo(); };
 const skip = (s) => { if (yt) yt.seekTo(Math.max(0, yt.getCurrentTime() + s), true); };
@@ -236,7 +253,7 @@ export function initPlayerControls() {
   $('cBack10').addEventListener('click', () => { skip(-10); bumpUI(); });
   $('cFwd10').addEventListener('click', () => { skip(10); bumpUI(); });
   $('cMute').addEventListener('click', () => { if (!yt) return; if (yt.isMuted()) { userMuted = false; yt.unMute(); $('cMute').textContent = '🔊'; } else { userMuted = true; yt.mute(); $('cMute').textContent = '🔇'; } });
-  $('cVol').addEventListener('input', (e) => { if (!yt) return; yt.setVolume(+e.target.value); if (yt.isMuted()) { yt.unMute(); $('cMute').textContent = '🔊'; } });
+  $('cVol').addEventListener('input', (e) => { if (!yt) return; applyVolumeCap(); yt.setVolume(Math.min(+e.target.value, +$('cVol').max)); if (yt.isMuted()) { yt.unMute(); $('cMute').textContent = '🔊'; } });
   $('cFull').addEventListener('click', () => { document.fullscreenElement ? document.exitFullscreen() : $('player').requestFullscreen && $('player').requestFullscreen().catch(() => {}); });
   $('cCC').addEventListener('click', () => { toggleCC(); bumpUI(); });
   $('oCC').addEventListener('click', () => { toggleCC(); bumpUI(); });
@@ -255,6 +272,12 @@ export function initPlayerControls() {
     else if (e.key === 'ArrowLeft') { skip(-10); bumpUI(); }
     else if (e.key === 'ArrowRight') { skip(10); bumpUI(); }
     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const v = Math.min(100, Math.max(0, +$('cVol').value + (e.key === 'ArrowUp' ? 10 : -10))); $('cVol').value = v; yt && yt.setVolume(v); bumpUI(); }
+    else if (e.key === 'MediaPlayPause') { e.preventDefault(); toggle(); bumpUI(); }
+    else if (e.key === 'MediaPlay') { e.preventDefault(); if (yt) yt.playVideo(); bumpUI(); }
+    else if (e.key === 'MediaPause') { e.preventDefault(); if (yt) yt.pauseVideo(); bumpUI(); }
+    else if (e.key === 'MediaRewind' || e.key === 'MediaTrackPrevious') { e.preventDefault(); skip(-10); bumpUI(); }
+    else if (e.key === 'MediaFastForward' || e.key === 'MediaTrackNext') { e.preventDefault(); skip(10); bumpUI(); }
+    else if (e.key === 'MediaStop') { e.preventDefault(); closePlayer('back'); }
     else if (e.key === 'f') $('cFull').click();
     else if (e.key === 'c') { toggleCC(); bumpUI(); }
     else if (e.key === 'Escape' && optsOpen()) { closeOpts(); bumpUI(); }

@@ -1,7 +1,9 @@
 // Parent area: PIN, adding channels, categories, bookmarks, limits.
 import { $, h, thumbFallback, title, blurb } from './ui.js';
-import { S, api, save, loadFeeds, saveLocal } from './store.js';
+import { S, api, save, loadFeeds, saveLocal, freshUsage } from './store.js';
 import { speak, supported, englishVoices, pickVoice } from './narrator.js';
+import { renderCurate, renderActivity } from './curate.js';
+import { renderSettingsExtra } from './settings-ui.js';
 
 let pinThen = null, pinMode = 'verify', idleTimer = 0;
 const cb = { changed: () => {}, locked: () => {}, theme: () => {} };
@@ -18,6 +20,7 @@ export function askPin(then) {
   $('pinTitle').textContent = pinMode === 'setup' ? 'Create a parent PIN' : 'Parent PIN';
   $('pinHelp').textContent = pinMode === 'setup' ? 'Choose 4–8 digits. You will need it to add channels or change settings.' : '';
   $('pin1').value = ''; $('pin2').value = ''; $('pin2').hidden = pinMode !== 'setup'; $('pinErr').textContent = '';
+  $('keypad').hidden = !(document.documentElement.dataset.tv === '1' || matchMedia('(pointer: coarse)').matches);
   $('pinDlg').hidden = false; $('pin1').focus();
 }
 export function lockParent() { S.pin = ''; $('parent').hidden = true; clearTimeout(idleTimer); cb.locked(); }
@@ -47,9 +50,12 @@ async function renderNarration() {
 }
 let sample = null;
 
+const PANES = ['library', 'curate', 'activity', 'settings'];
 function showPane(name) {
-  $('paneLibrary').hidden = name !== 'library'; $('paneSettings').hidden = name !== 'settings';
-  if (name === 'settings') renderNarration();
+  for (const k of PANES) $('pane' + k[0].toUpperCase() + k.slice(1)).hidden = k !== name;
+  if (name === 'settings') { renderNarration(); renderSettingsExtra(); }
+  if (name === 'curate') renderCurate({ gotoSettings: () => showPane('settings') });
+  if (name === 'activity') renderActivity();
   document.querySelectorAll('.ptabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.pane === name)));
 }
 
@@ -63,10 +69,22 @@ function renderManage() {
     sel.addEventListener('change', () => { c.categoryId = sel.value; doSave().then(renderManage); });
     return sel;
   };
+  const modeSelect = (c) => {
+    const sel = h('select', { 'aria-label': 'Review mode', title: 'Review first: only videos you approve reach the kids' }, h('option', { value: 'auto' }, 'Automatic'), h('option', { value: 'review' }, 'Review first'));
+    sel.value = c.mode === 'review' ? 'review' : 'auto';
+    sel.addEventListener('change', async () => {
+      c.mode = sel.value;
+      if (c.mode === 'review' && confirm('Approve everything on this channel right now?\n\nOK = approve what is there now (only new videos need review)\nCancel = review everything')) {
+        for (const v of S.feeds[c.id] || []) if (!S.cfg.approved.includes(v.id)) S.cfg.approved.push(v.id);
+      }
+      await doSave(); renderManage();
+    });
+    return sel;
+  };
   for (const c of cfg.channels) {
     list.append(h('div', { class: 'item' },
       c.avatar ? h('img', { src: c.avatar, alt: '' }) : null,
-      h('div', { class: 'name', text: title(c.title) }), catSelect(c),
+      h('div', { class: 'name', text: title(c.title) }), catSelect(c), modeSelect(c),
       h('button', { class: 'quiet danger', onclick: () => { if (confirm('Remove ' + title(c.title) + '?')) { cfg.channels = cfg.channels.filter((x) => x !== c); delete S.feeds[c.id]; doSave().then(renderManage); } } }, 'Remove')));
   }
   const cl = $('catList'); cl.replaceChildren();
@@ -90,6 +108,16 @@ function renderManage() {
 }
 
 export function initParent() {
+  // On-screen number pad: works with a TV remote or a touch screen.
+  const kp = $('keypad'); let lastInput = $('pin1');
+  for (const id of ['pin1', 'pin2']) $(id).addEventListener('focus', () => { lastInput = $(id); });
+  for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'C']) {
+    kp.append(h('button', { type: 'button', class: 'key', 'aria-label': k === '⌫' ? 'Delete' : k === 'C' ? 'Clear' : k, onclick: () => {
+      const inp = lastInput && !lastInput.hidden ? lastInput : $('pin1');
+      if (k === 'C') { inp.value = ''; return; }
+      if (k === '⌫') inp.value = inp.value.slice(0, -1); else if (inp.value.length < 8) inp.value += k;
+    } }, k));
+  }
   $('pinCancel').addEventListener('click', () => { $('pinDlg').hidden = true; pinThen = null; });
   $('pinForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -161,7 +189,7 @@ export function initParent() {
   document.querySelectorAll('#narrRate button').forEach((b) => b.addEventListener('click', () => { S.mem.narration.rate = +b.dataset.rate; saveLocal(); renderNarration(); }));
   $('narrTest').addEventListener('click', () => { if (sample) sample.cancel(); sample = speak("Hello! You're now watching a story about a friendly little dog, by your favourite channel. I hope you enjoy it.", { voiceName: S.mem.narration.voice, rate: S.mem.narration.rate }); });
   $('limit').addEventListener('change', () => { S.cfg.dailyMinutes = Math.max(0, Math.round(+$('limit').value || 0)); doSave(); });
-  $('resetToday').addEventListener('click', () => { S.mem.usage = { date: S.mem.usage.date, secs: 0, extraMins: 0 }; saveLocal(); renderManage(); });
+  $('resetToday').addEventListener('click', () => { S.mem.usage = freshUsage(); saveLocal(); renderManage(); });
   document.querySelectorAll('.ptabs button').forEach((b) => b.addEventListener('click', () => showPane(b.dataset.pane)));
   $('newPinForm').addEventListener('submit', async (e) => {
     e.preventDefault(); const n = $('newPin').value;

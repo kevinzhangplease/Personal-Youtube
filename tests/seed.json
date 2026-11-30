@@ -1,0 +1,11 @@
+{
+  "categories": [{ "id": "a", "name": "stories" }],
+  "channels": [
+    { "id": "UCVzLLZkDuFGAE2BGdBuBNBg", "title": "Bluey - Official Channel", "avatar": "", "description": "The official home of Bluey.", "categoryId": "a" },
+    { "id": "UCRFIPG2u1DxKLNuE3y2SjHA", "title": "SciShow Kids", "avatar": "", "description": "Fun science for curious kids.", "categoryId": "a" }
+  ],
+  "favourites": [
+    { "videoId": "6C-xmYnZ_Rc", "title": "A bookmarked video", "channelTitle": "Somebody", "description": "A short description.", "published": "2026-11-01T00:00:00Z" }
+  ],
+  "dailyMinutes": 20
+}
