@@ -135,7 +135,6 @@ function sayEnd() {
 
 function showEnd(vid) {
   const st = settings();
-  $('endTitle').textContent = title(vid && vid.title);
   const nx = $('endNext'); nx.hidden = true;                    // a suggestion the child must choose; never plays by itself
   if (st.nextEpisode.on && S.playCtx && vid) {
     const list = S.plVideos[S.playCtx] || [];
@@ -144,7 +143,10 @@ function showEnd(vid) {
     if (next) { nx.hidden = false; nx.textContent = 'Next in this playlist: ' + title(next.title); nx.href = '#/video/' + next.id + '/' + S.playCtx; }
   }
   if (st.breaks.on) { S.mem.breakStart = Date.now(); S.mem.breakUntil = S.mem.breakStart + st.breaks.minutes * 60000; S.mem.breakScenes = pickScenes(); saveLocal(); }
-  $('endcard').hidden = false; runBreak(); sayEnd();
+  // With breaks on, the whole message is the big heading and is read aloud; with breaks off it is just "Well watched."
+  $('endHeading').textContent = st.breaks.on ? END_LINE : 'Well watched.';
+  $('endcard').hidden = false; runBreak();
+  if (st.breaks.on) sayEnd(); else stopEndSpeech();
 }
 const closeEnd = () => { stopEndSpeech(); $('endcard').hidden = true; syncClosed(); };
 $('endBack').addEventListener('click', closeEnd);
@@ -153,7 +155,7 @@ $('breakSkip').addEventListener('click', () => askPin(() => { S.mem.breakUntil =
 
 function play(v, plId = '') {
   stopEndSpeech();
-  if (breakLeft() > 0) { $('endcard').hidden = false; runBreak(); return; }   // still on a break
+  if (breakLeft() > 0) { $('endHeading').textContent = END_LINE; $('endcard').hidden = false; runBreak(); return; }   // still on a break
   S.playCtx = plId;
   openPlayer(v, (reason, vid) => {
     if (reason === 'ended') showEnd(vid);
@@ -220,7 +222,7 @@ async function autoRefresh() {
   try { const j = await api('/api/refresh', { method: 'POST' }); if (j.updated) { S.cfg = await api('/api/config'); rerender(); } } catch {}
 }
 let lastLoad = Date.now();
-loadAll().then(() => { lastLoad = Date.now(); applyTheme(); applyVolumeCap(); render(); reveal(); autoRefresh(); if (breakLeft() > 0) { $('endTitle').textContent = ''; $('endcard').hidden = false; runBreak(); } });
+loadAll().then(() => { lastLoad = Date.now(); applyTheme(); applyVolumeCap(); render(); reveal(); autoRefresh(); if (breakLeft() > 0) { $('endHeading').textContent = END_LINE; $('endcard').hidden = false; runBreak(); } });
 
 // Coming back to the page after a while: fetch the latest list (switchable per device).
 function refreshOnReturn() {

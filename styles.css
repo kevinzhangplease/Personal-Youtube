@@ -606,4 +606,6 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appeara
 .sc-net{animation:netSwing var(--t) ease-in-out infinite alternate;transform-origin:0 30px}@keyframes netSwing{from{transform:rotate(-28deg)}to{transform:rotate(26deg)}}
 @keyframes glow{0%,100%{opacity:.12;transform:translate(0,0)}50%{opacity:1;transform:translate(6px,-8px)}}
 
-.endcmd{font-family:var(--serif);font-size:var(--step-2,1.5rem);font-size:clamp(1.25rem,1.1rem + .8vw,1.7rem);line-height:1.3;margin:0 0 var(--s2);color:var(--ink);text-shadow:var(--emboss)}
+
+#endcard .screen-inner{max-width:46rem}
+#endHeading{text-wrap:balance}
