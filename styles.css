@@ -89,7 +89,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:600;line-height:1.2;margin:0}
 
 /* one row: equal padding on all four sides; the hairline sits midway in the gap between rows */
 .row{position:relative;display:flex;gap:var(--s3);align-items:flex-start;padding:var(--inset);min-width:0;text-decoration:none;border-radius:var(--radius);transition:background-color var(--t)}
-.row::after{content:"";position:absolute;left:0;right:0;bottom:calc(var(--s1) / -2);border-bottom:1px solid var(--line)}
+.row::after{content:"";position:absolute;left:var(--inset);right:var(--inset);bottom:calc(var(--s1) / -2);border-bottom:1px solid var(--line)}
 .row:hover,.row:focus-visible{background:var(--surface)}
 .row:focus-visible{outline-offset:-3px}
 .rthumb{flex:0 0 clamp(150px,22%,260px);aspect-ratio:16/9;border-radius:var(--radius);overflow:hidden;background:var(--line)}
@@ -660,7 +660,7 @@ body{display:flex;flex-direction:column;min-height:0}
 .pg.prose{gap:var(--s2)}
 .pg>.end{margin:var(--s2) 0 0;text-align:left;padding:0 var(--inset)}
 .pg>.note{padding:0 var(--inset)}
-.pg>.shead{margin:0 0 calc(var(--s1) / -2)}
+.pg>.shead{margin:0 var(--inset) calc(var(--s1) / -2);padding-left:0;padding-right:0}
 .dpara{margin:0;color:var(--muted);max-width:60ch}
 .pager{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:var(--s2);padding:var(--s1) 0 var(--s1);border-top:1px solid var(--line);margin-top:var(--s1);color:var(--muted);font-size:var(--step--1)}
 .pager .turn{color:var(--accent);font-weight:600}
@@ -673,7 +673,7 @@ body{display:flex;flex-direction:column;min-height:0}
 
 /* category tabs (library, left pane) */
 .vtabs{display:flex;flex-direction:column;gap:var(--s2);min-height:0;overflow:visible}
-.vtab{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);text-align:left;border:1px solid transparent;background:none;color:var(--muted);padding:var(--s2) var(--inset);border-radius:var(--radius);font-size:1.1rem;font-family:var(--serif)}
+.vtab{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);text-align:left;border:1px solid transparent;background:none;color:var(--muted);padding:var(--s3) var(--inset);border-radius:var(--radius);font-size:1.1rem;font-family:var(--serif)}
 .vtab:hover{background:var(--surface);color:var(--ink)}
 .vtab[aria-selected=true]{background:var(--surface);color:var(--ink);border-color:var(--line);box-shadow:inset 3px 0 0 var(--accent),var(--lift)}
 .vtab .count{font-size:.85rem;color:var(--muted)}
@@ -686,7 +686,7 @@ body{display:flex;flex-direction:column;min-height:0}
 .card .rdesc{-webkit-line-clamp:2;margin-top:var(--s0);font-size:.9rem}
 
 /* the other channels in this category (channel page, left pane) */
-.chitem{display:flex;align-items:center;gap:var(--s2);padding:var(--s1) var(--inset);border:1px solid transparent;border-radius:var(--radius);text-decoration:none;color:var(--muted);min-width:0}
+.chitem{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) var(--inset);border:1px solid transparent;border-radius:var(--radius);text-decoration:none;color:var(--muted);min-width:0}
 .chitem .chn{font-family:var(--serif);font-size:1.05rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chitem:hover{background:var(--surface);color:var(--ink)}
 .chitem[aria-current=page]{background:var(--surface);color:var(--ink);border-color:var(--line);box-shadow:inset 3px 0 0 var(--accent),var(--lift)}
@@ -745,7 +745,8 @@ html[data-nothumbs] .lpane .vstill{display:none}
 #ghosts{position:fixed;inset:0;z-index:40;pointer-events:none}
 .ghost,.ghost-content{pointer-events:none}
 /* arriving: the sheet unfolds, the title fades in, the content unfolds, then items fade in one by one */
-.rpane.enter::before{animation:expandDown 600ms ease-out var(--d,0ms) both}
+/* the sheet itself stays put; only its contents animate */
+.ghost.rpane::before{display:none}
 .rpane.enter .rhead{animation:fadeIn 600ms ease-out calc(var(--d,0ms) + 450ms) both}
 .reveal .pgstage,.turning .pgstage{animation:expandDown 600ms ease-out calc(var(--d,0ms) + 100ms) both}
 .reveal .pager{animation:fadeIn 500ms ease-out calc(var(--d,0ms) + 500ms) both}
@@ -754,10 +755,10 @@ html[data-nothumbs] .lpane .vstill{display:none}
 .rpane .pg>:nth-child(5){--i:4}.rpane .pg>:nth-child(6){--i:5}.rpane .pg>:nth-child(7){--i:6}.rpane .pg>:nth-child(8){--i:7}
 
 /* header content lines up with the text inside the rows below (same inset from the sheet's edge) */
-.rhead{padding:0 var(--inset);margin-bottom:var(--s2)}
+.rhead{padding:var(--inset) var(--inset) 0;margin-bottom:var(--s2)}
 .rhead .chtitle{display:flex;align-items:center;gap:var(--s2);margin:0}
 .rhead .chtitle h1{margin:0;line-height:1.1}
-.rbar{margin-left:calc(var(--inset) * -1);margin-right:calc(var(--inset) * -1);padding:0 var(--inset)}
+.rbar{margin-left:0;margin-right:0;padding:0}
 .pager{padding-left:var(--inset);padding-right:var(--inset)}
 .pg.prose>*{padding:0 var(--inset)}
 
