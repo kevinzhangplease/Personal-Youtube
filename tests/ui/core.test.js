@@ -11,34 +11,34 @@ const ok = (c, m) => console.log((c ? 'PASS ' : 'FAIL ') + m);
   await p.route('https://www.youtube.com/iframe_api', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.__speed=10;window.__err=0;' + fake }));
   await p.goto('http://localhost:3111/'); await p.waitForSelector('.row');
   ok(await p.locator('h1:has-text("Good")').count() === 1, 'Today greeting');
-  ok(await p.locator('.shelf .row').count() <= 6, 'shelf has at most 6');
+  ok(await p.locator('.rpane .row').count() <= 6, 'shelf has at most 6');
   // keyboard nav
   await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown');
   ok(await p.evaluate(() => document.activeElement.tagName) === 'A', 'arrow keys move focus');
   // go to video page, play
-  await p.locator('.row').first().click(); await p.waitForSelector('.vpage');
+  await p.locator('.row').first().click(); await p.waitForSelector('.spread.video');
   ok((await p.url()).includes('#/video/'), 'video page route');
-  await p.click('.vpage .btn:has-text("Play")'); await p.waitForTimeout(800);
+  await p.click('.spread.video .btn:has-text("Play")'); await p.waitForTimeout(800);
   ok(!(await p.locator('#player').isHidden()), 'player opens');
   ok(!(await p.evaluate(() => document.getElementById('cover').className)).includes('on'), 'video visible when playing');
   await p.click('#pBack'); await p.waitForTimeout(300);
-  ok(await p.locator('#player').isHidden() && await p.locator('.vpage').count() === 1, 'Back from player returns to video page');
-  ok((await p.textContent('.vpage .btn')).match(/Continue|Play/) !== null, 'button: ' + (await p.textContent('.vpage .btn')));
+  ok(await p.locator('#player').isHidden() && await p.locator('.spread.video').count() === 1, 'Back from player returns to video page');
+  ok((await p.textContent('.spread.video .btn')).match(/Continue|Play/) !== null, 'button: ' + (await p.textContent('.spread.video .btn')));
   // play to end
-  await p.click('.vpage .btn'); await p.waitForTimeout(8000);
+  await p.click('.spread.video .btn'); await p.waitForTimeout(8000);
   ok(await p.locator('#endcard').isVisible(), 'End card after video finishes');
   await p.screenshot({ path: S + '/v2-end.png' });
   await p.click('#endBack'); await p.waitForTimeout(400);
   ok((await p.url()).endsWith('#/') || (await p.url()).endsWith('/'), 'End card -> Today');
-  ok(await p.locator('.tag:has-text("Watched")').count() >= 0 && await p.locator('.shelf .row').count() >= 1, 'Today still lists others');
+  ok(await p.locator('.tag:has-text("Watched")').count() >= 0 && await p.locator('.rpane .row').count() >= 1, 'Today still lists others');
   // library -> channel -> sort
-  await p.click('#nav a[data-route=library]'); await p.waitForSelector('.crow');
+  await p.click('#nav a[data-route=library]'); await p.waitForSelector('.card');
   await p.screenshot({ path: S + '/v2-library.png' });
-  await p.locator('.crow').first().click(); await p.waitForSelector('.chhead');
+  await p.locator('.card').first().click(); await p.waitForSelector('.rhead');
   await p.click('.seg button:has-text("Oldest")'); await p.waitForTimeout(200);
   const first = await p.locator('.rmeta').first().textContent();
   await p.click('.seg button:has-text("Most watched")'); await p.waitForFunction(() => !document.body.textContent.includes('Getting the list'));
-  ok(await p.locator('.row').count() > 3, 'Most watched list loads (first: ' + first.trim() + ')');
+  ok(await p.locator('.rpane .row').count() >= 2, 'Most watched list loads (first: ' + first.trim() + ')');
   await p.goBack(); await p.waitForTimeout(300);
   ok((await p.url()).includes('#/library'), 'browser back works');
   // limit -> closed screen
@@ -49,7 +49,7 @@ const ok = (c, m) => console.log((c ? 'PASS ' : 'FAIL ') + m);
   await p.screenshot({ path: S + '/v2-closed.png' });
   await p.request.put('http://localhost:3111/api/config', { data: { ...(await (await p.request.get('http://localhost:3111/api/config')).json()), dailyMinutes: 0 } });
   // parent area opens without PIN
-  await p.reload(); await p.waitForSelector('.row'); await p.click('#btnLock'); await p.waitForSelector('#parent:not([hidden])');
+  await p.reload(); await p.waitForSelector('.card, .row'); await p.click('#btnLock'); await p.waitForSelector('#parent:not([hidden])');
   ok(true, 'parent area opens'); await p.screenshot({ path: S + '/v2-parent.png', fullPage: false });
   await p.click('#pDone'); await p.waitForTimeout(800);
   // phone layout

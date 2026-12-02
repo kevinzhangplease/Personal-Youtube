@@ -40,7 +40,7 @@ const { ok, done, reset, withSettings, open } = require('../lib/helpers');
   // ---- the break: scenes in turn, and a bar that tracks the clock
   await withSettings({ breaks: { on: true, minutes: 2 } });
   ({ p, ctx } = await open(b, { clock: true, speed: 20 }));
-  await p.locator('.row').first().click(); await p.waitForSelector('.vpage'); await p.click('.vpage .btn'); await p.waitForTimeout(600);
+  await p.locator('.row').first().click(); await p.waitForSelector('.spread.video'); await p.click('.spread.video .btn'); await p.waitForTimeout(600);
   await p.clock.runFor(6000); await p.waitForTimeout(700);
   ok(await p.locator('#breakBox').isVisible(), 'a break starts after the show');
   const pickedA = await p.evaluate(() => JSON.parse(localStorage.getItem('kidsvideos.v1')).breakScenes);
@@ -70,7 +70,7 @@ const { ok, done, reset, withSettings, open } = require('../lib/helpers');
   for (let i = 0; i < 4; i++) {
     await withSettings({ breaks: { on: true, minutes: 1 } });
     ({ p, ctx } = await open(b, { clock: true, speed: 20 }));
-    await p.locator('.row').first().click(); await p.waitForSelector('.vpage'); await p.click('.vpage .btn'); await p.waitForTimeout(500);
+    await p.locator('.row').first().click(); await p.waitForSelector('.spread.video'); await p.click('.spread.video .btn'); await p.waitForTimeout(500);
     await p.clock.runFor(6000); await p.waitForTimeout(500);
     lists.add(JSON.stringify(await p.evaluate(() => JSON.parse(localStorage.getItem('kidsvideos.v1')).breakScenes)));
     await ctx.close();

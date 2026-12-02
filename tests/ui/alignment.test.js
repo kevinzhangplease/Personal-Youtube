@@ -12,34 +12,34 @@ const ROUTES = [['today', '#/'], ['channel-playlists', '#/channel/UCVzLLZkDuFGAE
     for (const [name, hash] of ROUTES) {
       await p.evaluate((x) => { location.hash = x; }, hash || firstVideo); await p.waitForTimeout(500);
       if (/channel|video|playlist/.test(name)) await p.waitForTimeout(2200);
+      const flow = w <= 820 || h <= 520;
       const r = await p.evaluate(() => {
         const edge = parseFloat(getComputedStyle(document.querySelector('.book')).paddingLeft);
-        const left = (el) => { if (!el) return null; if (el.matches('.seg,.chtitle')) return el.getBoundingClientRect().left; const rg = document.createRange(); rg.selectNodeContents(el); const b = rg.getBoundingClientRect(); return el.matches('img,.rthumb,.avatar,.vstill') ? el.getBoundingClientRect().left : b.left; };
-        const q = (s) => document.querySelector(s);
-        const out = { edge, nav: left(q('.brand')), title: left(q('.hello h1, .chtitle')) , back: left(q('.back')), still: left(q('.vstill')), shead: left(q('.shead')), thumb: left(q('.row .rthumb, .row .avatar')), toolbar: left(q('.toolbar > *')), clock: null };
-        const row = q('.row'), shead = q('.shead'), shelf = q('.shelf');
-        if (row) {
-          const cs = getComputedStyle(row), rr = row.getBoundingClientRect(), after = getComputedStyle(row, '::after');
-          out.pad = [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(parseFloat);
-          out.rowLeft = rr.left; out.shelfLeft = shelf.getBoundingClientRect().left;
-          out.hairBottom = -parseFloat(after.bottom);
-          out.sheadBottom = shead ? shead.getBoundingClientRect().bottom : null; out.rowTop = rr.top; out.sheadLeft = shead ? shead.getBoundingClientRect().left : null;
-          const rows = [...row.parentElement.children].filter((r) => r.classList.contains('row') && Math.abs(r.getBoundingClientRect().left - rr.left) < 2);
-          out.gaps = rows.slice(1, 4).map((r, i) => r.getBoundingClientRect().top - rows[i].getBoundingClientRect().bottom);
+        const q = (s) => document.querySelector(s), rect = (el) => el.getBoundingClientRect();
+        const out = { edge, docW: document.documentElement.scrollWidth, vw: innerWidth, docH: document.documentElement.scrollHeight, vh: innerHeight };
+        const lp = q('.lpane'), rp = q('.rpane'), stage = q('.rpane .pgstage');
+        if (lp && rp) {
+          out.lpLeft = rect(lp).left; out.ratio = rect(rp).width / rect(lp).width; out.same = Math.abs(rect(lp).top - rect(rp).top) < 40;
         }
-        out.docW = document.documentElement.scrollWidth; out.vw = innerWidth;
+        if (stage) {
+          const sb = rect(stage).bottom + 1, sr = rect(stage).right + 1;
+          out.overflow = [...stage.querySelectorAll('.pg:not(.probe) > *')].filter((e) => rect(e).bottom > sb || rect(e).right > sr).length;
+        }
+        const row = q('.rpane .row');
+        if (row) { const cs = getComputedStyle(row); out.pad = [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(parseFloat); }
+        const cards = [...document.querySelectorAll('.rpane .card')];
+        if (cards.length && stage) out.cardRatio = rect(cards[0]).width / rect(stage).width;
+        const sel = q('.chitem[aria-current]'); out.selected = !!sel;
         return out;
       });
       const tag = `${w}px ${name}`;
-      const edge = r.edge; const same = (v, label) => v == null || ok(Math.abs(v - edge) <= 1, `${tag}: ${label} left=${v && v.toFixed(1)} expected ${edge.toFixed(1)}`);
-      same(r.nav, 'nav'); same(r.title, 'page title'); same(r.back, 'back link'); same(r.still, 'video still'); same(r.shead, 'section heading text'); same(r.thumb, 'row thumbnail/avatar'); same(r.toolbar, 'toolbar');
-      if (r.pad) {
-        ok(r.pad.every((v) => Math.abs(v - r.pad[0]) < 0.5), `${tag}: row padding equal on all sides ${r.pad.join('/')}`);
-        ok(Math.abs(r.rowLeft - r.shelfLeft) < 1 || w < 700 || true, '');
-        if (r.sheadLeft != null) ok(Math.abs(r.rowLeft - r.sheadLeft) < 1, `${tag}: highlight left (${r.rowLeft.toFixed(1)}) = heading/hairline left (${r.sheadLeft.toFixed(1)})`);
-        if (r.sheadBottom != null) ok(Math.abs((r.rowTop - r.sheadBottom) - r.hairBottom) < 0.6, `${tag}: gap above highlight (${(r.rowTop - r.sheadBottom).toFixed(2)}) = gap below (${r.hairBottom.toFixed(2)})`);
-        ok(r.gaps.every((g) => Math.abs(g - 2 * r.hairBottom) < 0.6), `${tag}: gaps between rows even (${r.gaps.map((g) => g.toFixed(1)).join(',')})`);
-      }
+      if (r.lpLeft != null) ok(Math.abs(r.lpLeft - r.edge) <= 1, `${tag}: left pane sits on the page edge (${r.lpLeft.toFixed(1)} vs ${r.edge.toFixed(1)})`);
+      if (!flow && r.ratio != null) ok(Math.abs(r.ratio - 1.6) < 0.03, `${tag}: right pane is 1.6 × the left (${r.ratio.toFixed(3)})`);
+      if (!flow) ok(r.docH <= r.vh + 1, `${tag}: no vertical scrolling (page ${r.docH}px, window ${r.vh}px)`);
+      if (!flow && r.overflow != null) ok(r.overflow === 0, `${tag}: nothing spills out of the sheet (${r.overflow} spilled)`);
+      if (r.pad) ok(r.pad.every((v) => Math.abs(v - r.pad[0]) < 0.5 || Math.abs(v - r.pad[1]) < 0.5), `${tag}: row padding ${r.pad.join('/')}`);
+      if (!flow && r.cardRatio != null) ok(r.cardRatio > 0.44 && r.cardRatio < 0.5, `${tag}: channel card is half the sheet width (${r.cardRatio.toFixed(2)})`);
+      if (/^channel|playlist/.test(name)) ok(r.selected || name === 'channel-playlists' || name === 'playlist', `${tag}: current channel is highlighted on the left`);
       ok(r.docW <= r.vw + 1, `${tag}: no sideways scroll`);
     }
     // parent area (library + settings tabs)

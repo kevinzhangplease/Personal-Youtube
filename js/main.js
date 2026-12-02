@@ -8,6 +8,7 @@ import { setSettingsHooks } from './settings-ui.js';
 import { renderToday, renderLibrary, renderChannel, renderPlaylist, renderVideo, renderBookmarks, renderSearch, setHooks } from './views.js';
 import { openPlayer, closePlayer, initPlayerControls, isOpen, playerBack, applyVolumeCap } from './player.js';
 import { THEMES } from './themes.js';
+import { flowMode } from './pager.js';
 import { initAppearance, isOpen as themeOpen, closePop } from './appearance.js';
 import { initParent, askPin, openManage, lockParent, setParentHooks } from './parent.js';
 
@@ -43,31 +44,33 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DEPTH = { today: 0, library: 1, bookmarks: 1, search: 1, channel: 2, playlist: 3, video: 4 };
 let lastName = route().name, navToken = 0;
 
-// Lines of the new page appear one after another, like reading down a page.
-function reveal() {
-  const v = $('view'); if (reduced()) return;
-  let i = 0;
-  v.querySelectorAll('.hello > *, .chhead > *, .vpage > *, .shead, .row, .toolbar, .end, .note, .empty > *').forEach((el) => { el.classList.add('rise'); el.style.setProperty('--i', Math.min(i++, 9)); });
-  v.classList.add('stagger');
-  clearTimeout(reveal.t); reveal.t = setTimeout(() => { v.classList.remove('stagger'); v.querySelectorAll('.rise').forEach((el) => el.classList.remove('rise')); }, 2800);
+// A page of the notepad: the old right-hand sheet flips up and away while the new one is already underneath.
+// (A copy of the old sheet is laid over the new screen and animated; the real screen is already up to date.)
+function flipTransition(fn, { slide = false } = {}) {
+  const v = $('view'), old = v.querySelector('.rpane');
+  let ghost = null;
+  if (old && !reduced() && !flowMode()) {
+    const vr = v.getBoundingClientRect(), r = old.getBoundingClientRect();
+    ghost = old.cloneNode(true); ghost.classList.add('ghost'); ghost.setAttribute('aria-hidden', 'true');
+    Object.assign(ghost.style, { position: 'absolute', left: (r.left - vr.left) + 'px', top: (r.top - vr.top) + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0' });
+  }
+  fn();
+  if (ghost) {
+    v.append(ghost);
+    ghost.addEventListener('animationend', () => ghost.remove(), { once: true }); setTimeout(() => ghost.remove(), 1200);
+  }
+  const lp = v.querySelector('.lpane');
+  if (slide && lp && !reduced()) lp.classList.add('slide-in');
 }
 
-// Turning a page: the old one slides away and fades, the new one arrives.
 async function turnPage() {
-  const token = ++navToken, v = $('view'), { name } = route();
-  const d1 = DEPTH[name] ?? 0, d0 = DEPTH[lastName] ?? 0, back = d1 < d0, same = d1 === d0;
-  lastName = name;
-  if (reduced()) { render(); window.scrollTo(0, 0); return; }
-  v.dataset.dir = same ? 'same' : back ? 'back' : 'fwd';
-  v.classList.add('leaving');
-  await new Promise((r) => setTimeout(r, 300));
-  if (token !== navToken) return;
-  render(); window.scrollTo(0, 0);
-  v.classList.remove('leaving'); v.classList.add('pre'); void v.offsetWidth; v.classList.remove('pre');
-  reveal();
+  const { name } = route(), same = name === lastName;
+  lastName = name; ++navToken;
+  if (reduced() || (same && name === 'search')) { render(); return; }
+  flipTransition(render, { slide: !same });
 }
 
-const rerender = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };
+const rerender = () => { const y = window.scrollY; render(); if (flowMode()) window.scrollTo(0, y); };
 
 /* ---------- the library resting (quiet hours, daily limits) ---------- */
 const CLOSED_TEXT = {
@@ -209,7 +212,7 @@ document.addEventListener('keydown', (e) => {
 /* ---------- start ---------- */
 loadLocal(); applyDeviceMode(); applyTheme(); setInterval(() => { applyTheme(); syncClosed(); applyVolumeCap(); }, 30000);
 initPlayerControls(); initParent(); initAppearance(applyTheme);
-setHooks({ rerender, play });
+setHooks({ rerender, play, flip: (fn) => flipTransition(fn) });
 setParentHooks({ changed: rerender, locked: rerender, theme: applyTheme });
 setSettingsHooks({ deviceChanged: () => { applyDeviceMode(); render(); }, settingsChanged: () => { applyTheme(); applyVolumeCap(); syncClosed(); } });
 $('btnLock').addEventListener('click', () => askPin(openManage));
@@ -223,7 +226,7 @@ async function autoRefresh() {
   try { const j = await api('/api/refresh', { method: 'POST' }); if (j.updated) { S.cfg = await api('/api/config'); rerender(); } } catch {}
 }
 let lastLoad = Date.now();
-loadAll().then(() => { lastLoad = Date.now(); applyTheme(); applyVolumeCap(); render(); reveal(); autoRefresh(); if (breakLeft() > 0) { $('endHeading').textContent = END_LINE; $('endcard').hidden = false; runBreak(); } });
+loadAll().then(() => { lastLoad = Date.now(); applyTheme(); applyVolumeCap(); render(); autoRefresh(); if (breakLeft() > 0) { $('endHeading').textContent = END_LINE; $('endcard').hidden = false; runBreak(); } });
 
 // Coming back to the page after a while: fetch the latest list (switchable per device).
 function refreshOnReturn() {

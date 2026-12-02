@@ -9,21 +9,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.route('https://www.youtube.com/iframe_api', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.__speed=20;window.__err=0;' + fake }));
   await p.goto('http://localhost:3111/'); await p.waitForSelector('.row'); await p.waitForTimeout(2500);
 
-  // --- turning a page
+  // --- turning a page: the right-hand sheet flips up like a notepad page
   await p.click('#nav a[data-route=library]');
-  await p.waitForTimeout(120);
-  ok(await p.evaluate(() => document.getElementById('view').classList.contains('leaving')), 'old page is leaving (fading + sliding) right after the click');
-  ok(await p.evaluate(() => !!document.querySelector('.shelf .row:not(.crow)') ), 'old content still there while it fades out');
+  await p.waitForTimeout(200);
+  ok(await p.evaluate(() => !!document.querySelector('#view .rpane.ghost')), 'old sheet is flipping away right after the click');
+  ok(await p.evaluate(() => { const g = document.querySelector('#view .rpane.ghost'); return !!g && getComputedStyle(g).transformOrigin.split(' ')[1] === '0px' && getComputedStyle(g).transform !== 'none'; }), 'the sheet is hinged at its top edge and rotating');
   await p.waitForTimeout(250); await p.screenshot({ path: S + '/m-turn.png' });
-  await p.waitForSelector('.crow'); await p.waitForTimeout(1800);
-  ok(await p.evaluate(() => getComputedStyle(document.getElementById('view')).opacity) === '1', 'new page fully visible afterwards');
-  await p.goBack(); await p.waitForTimeout(150);
-  ok(await p.evaluate(() => document.getElementById('view').dataset.dir) === 'back', 'going back slides the other way');
-  await p.waitForSelector('.row:not(.crow)'); await p.waitForTimeout(1500);
+  await p.waitForSelector('.card'); await p.waitForTimeout(1500);
+  ok(await p.evaluate(() => !document.querySelector('#view .rpane.ghost')), 'flipped sheet is gone afterwards');
+  await p.goBack(); await p.waitForSelector('.rpane .row:not(.crow)'); await p.waitForTimeout(1500);
 
   // --- title card, played in full
-  await p.locator('.row').first().click(); await p.waitForSelector('.vpage'); await p.waitForTimeout(1500);
-  const t0 = Date.now(); await p.click('.vpage .btn');
+  await p.locator('.row').first().click(); await p.waitForSelector('.spread.video'); await p.waitForTimeout(1500);
+  const t0 = Date.now(); await p.click('.spread.video .btn');
   await p.waitForTimeout(600);
   ok(await p.locator('#intro').isVisible(), 'title card appears after Play');
   ok((await p.evaluate(() => document.getElementById('tt').textContent)) === '', 'screen goes black first, nothing written yet');
@@ -48,7 +46,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.waitForTimeout(700); ok(await p.locator('#player').isHidden(), 'player closed after the fade');
 
   // --- skipping the card
-  await p.waitForSelector('.vpage'); await p.click('.vpage .btn'); await p.waitForTimeout(1500);
+  await p.waitForSelector('.spread.video'); await p.click('.spread.video .btn'); await p.waitForTimeout(1500);
   const t1 = Date.now(); await p.click('#introSkip');
   await p.waitForFunction(() => !document.getElementById('cover').className.includes('on'), null, { timeout: 6000 });
   ok((Date.now() - t1) < 4000, 'tapping the card skips straight to the video');

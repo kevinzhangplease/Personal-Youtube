@@ -14,14 +14,14 @@ async function run(b, ms, extra) {
   await p.addInitScript(MOCK(ms, extra));
   await p.route('https://www.youtube.com/iframe_api', (r) => r.fulfill({ contentType: 'text/javascript', body: fake }));
   await p.goto('http://localhost:3111/'); await p.waitForSelector('.row'); await p.waitForTimeout(500);
-  await p.locator('.row').first().click(); await p.waitForSelector('.vpage'); await p.waitForTimeout(900);
+  await p.locator('.row').first().click(); await p.waitForSelector('.spread.video'); await p.waitForTimeout(900);
   return p;
 }
 (async () => {
   const b = await chromium.launch();
   // A: short narration -> card still stays at least 10 seconds
   let p = await run(b, 12);
-  const t0 = Date.now(); await p.click('.vpage .btn');
+  const t0 = Date.now(); await p.click('.spread.video .btn');
   await p.waitForTimeout(2500);
   const sp = await p.evaluate(() => window.__spoken);
   ok(sp.length >= 1, `narration started (${sp.length} spoken chunks)`);
@@ -44,7 +44,7 @@ async function run(b, ms, extra) {
 
   // B: long narration -> card waits for the whole thing
   p = await run(b, 90);
-  const t1 = Date.now(); await p.click('.vpage .btn');
+  const t1 = Date.now(); await p.click('.spread.video .btn');
   await p.waitForTimeout(1500);
   await p.waitForTimeout(11000);
   ok(!(await p.evaluate(() => (window.__calls || []).includes('play'))), 'still reading at 12.5s, video not started');
@@ -57,7 +57,7 @@ async function run(b, ms, extra) {
 
   // C: Skip button cancels speech and starts the video
   p = await run(b, 90);
-  await p.click('.vpage .btn'); await p.waitForTimeout(3000);
+  await p.click('.spread.video .btn'); await p.waitForTimeout(3000);
   await p.click('#introSkip'); await p.waitForTimeout(600);
   ok((await p.evaluate(() => window.__cancel)) >= 1, 'Skip stops the voice');
   ok(await p.evaluate(() => (window.__calls || []).includes('play')), 'Skip starts the video');
@@ -65,14 +65,14 @@ async function run(b, ms, extra) {
 
   // D: even if YouTube tries to autoplay after cueing, it is paused until the card ends
   p = await run(b, 60, 'window.__autoplayAfterCue=true;');
-  await p.click('.vpage .btn'); await p.waitForTimeout(3500);
+  await p.click('.spread.video .btn'); await p.waitForTimeout(3500);
   const calls = await p.evaluate(() => window.__calls || []);
   ok(calls.includes('pause') && !calls.includes('play'), 'accidental autoplay behind the card is stopped immediately');
   await p.context().close();
 
   // E: narration switched off -> silent, still 10s minimum
   p = await run(b, 60, "localStorage.setItem('kidsvideos.v1', JSON.stringify({narration:{on:false,voice:'',rate:0.9}}));");
-  const t2 = Date.now(); await p.click('.vpage .btn');
+  const t2 = Date.now(); await p.click('.spread.video .btn');
   await p.waitForFunction(() => (window.__calls || []).includes('play'), null, { timeout: 40000 });
   const secsE = (await p.evaluate(() => window.__playAt) - t2) / 1000;
   ok((await p.evaluate(() => window.__spoken.length)) === 0, 'narration off: nothing spoken');
@@ -82,7 +82,7 @@ async function run(b, ms, extra) {
   const H = require('../lib/helpers');
   await H.withSettings({ breaks: { on: true, minutes: 1 } });
   p = await run(b, 12);
-  await p.click('.vpage .btn'); await p.waitForTimeout(2500); await p.click('#introSkip');
+  await p.click('.spread.video .btn'); await p.waitForTimeout(2500); await p.click('#introSkip');
   await p.waitForSelector('#endcard:not([hidden])', { timeout: 25000 }); await p.waitForTimeout(2500);
   const said = await p.evaluate(() => window.__spoken);
   const last = said[said.length - 1];
@@ -93,14 +93,14 @@ async function run(b, ms, extra) {
   await p.context().close();
   await H.withSettings({ breaks: { on: false } });
   p = await run(b, 12);
-  await p.click('.vpage .btn'); await p.waitForTimeout(2500); await p.click('#introSkip');
+  await p.click('.spread.video .btn'); await p.waitForTimeout(2500); await p.click('#introSkip');
   await p.waitForSelector('#endcard:not([hidden])', { timeout: 25000 }); await p.waitForTimeout(600);
   const before = await p.evaluate(() => window.__spoken.length); await p.waitForTimeout(1800);
   ok((await p.textContent('#endHeading')).trim() === 'Well watched.' && (await p.evaluate(() => window.__spoken.length)) === before, 'breaks off: just “Well watched.” and nothing is spoken');
   await p.context().close();
   await H.withSettings({ breaks: { on: true, minutes: 1 } });
   p = await run(b, 12, "localStorage.setItem('kidsvideos.v1', JSON.stringify({narration:{on:false,voice:'',rate:0.9}}));");
-  await p.click('.vpage .btn'); await p.waitForTimeout(2500); await p.click('#introSkip');
+  await p.click('.spread.video .btn'); await p.waitForTimeout(2500); await p.click('#introSkip');
   await p.waitForSelector('#endcard:not([hidden])', { timeout: 25000 }); await p.waitForTimeout(1500);
   ok((await p.evaluate(() => window.__spoken.length)) === 0, 'narration off: the end of the show is silent too');
   await p.context().close();

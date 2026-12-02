@@ -17,7 +17,7 @@ const ok = (c, m) => console.log((c ? 'PASS ' : 'FAIL ') + m);
       await p.click('.theme:has-text("Sage")'); await p.waitForTimeout(300);
       ok((await p.evaluate(() => document.documentElement.dataset.theme)) === 'sage', 'theme changes from the popover');
       await p.keyboard.press('Escape'); ok(await p.locator('#themePop').isHidden(), 'Esc closes it');
-      await p.click('#nav a[data-route=library]'); await p.waitForSelector('.crow'); await p.click('#btnTheme');
+      await p.click('#nav a[data-route=library]'); await p.waitForSelector('.card'); await p.click('#btnTheme');
       ok(await p.locator('#themePop').isVisible(), 'also available on the Library page');
       await p.click('.theme:has-text("Paper")'); await p.click('body', { position: { x: 300, y: 600 } });
       ok(await p.locator('#themePop').isHidden(), 'click outside closes it');

@@ -22,20 +22,20 @@ const tz = (p) => p.evaluate(() => { const d = new Date(); return d.getHours() *
   // ---- 2. filter marathons by title words
   const word = (first.title.match(/[A-Za-z]{5,}/) || ['Bluey'])[0];
   await withSettings({ marathon: { on: true, words: [word], maxMinutes: 0 } });
-  let { p, ctx } = await open(b, { path: `/#/channel/${BLUEY}`, wait: '.chhead' });
+  let { p, ctx } = await open(b, { path: `/#/channel/${BLUEY}`, wait: '.rhead' });
   await p.waitForTimeout(800);
   let titles = await p.locator('.rtitle').allTextContents();
   ok(!titles.some((t) => t.toLowerCase().includes(word.toLowerCase())), `marathon filter hides titles containing "${word}" (${titles.length} left)`);
   await ctx.close(); await withSettings({ marathon: { on: false } });
-  ({ p, ctx } = await open(b, { path: `/#/channel/${BLUEY}`, wait: '.chhead' })); await p.waitForTimeout(800);
+  ({ p, ctx } = await open(b, { path: `/#/channel/${BLUEY}`, wait: '.rhead' })); await p.waitForTimeout(800);
   titles = await p.locator('.rtitle').allTextContents();
   ok(titles.some((t) => t.toLowerCase().includes(word.toLowerCase())), 'filter switched off: the video is back');
   await ctx.close();
 
   // ---- 3. review first: hidden until approved; approve and hide from the Curate tab
   await put((x) => { x.channels.find((ch) => ch.id === BLUEY).mode = 'review'; }); await withSettings({ review: { on: true } });
-  ({ p, ctx } = await open(b, { path: `/#/channel/${BLUEY}`, wait: '.chhead' })); await p.waitForTimeout(800);
-  ok((await p.locator('.shelf .row').count()) === 0, 'review-first channel shows nothing until approved');
+  ({ p, ctx } = await open(b, { path: `/#/channel/${BLUEY}`, wait: '.rhead' })); await p.waitForTimeout(800);
+  ok((await p.locator('.rpane .row').count()) === 0, 'review-first channel shows nothing until approved');
   await p.goto(BASE + '/#/'); await p.waitForTimeout(600);
   ok(!(await p.locator('.row').allTextContents()).some((t) => t.includes('Bluey')), 'and nothing from it on Today');
   await openParent(p); await p.click('.ptabs button[data-pane=curate]'); await p.waitForTimeout(500);
@@ -44,7 +44,7 @@ const tz = (p) => p.evaluate(() => { const d = new Date(); return d.getHours() *
   await p.locator('#curateRoot .item.review button:has-text("Hide")').first().click(); await p.waitForTimeout(900);
   c = await get(); ok(c.approved.length === 1 && c.hidden.length === 1, 'Approve adds to approved; Hide adds to hidden');
   await p.click('#pDone'); await p.goto(BASE + `/#/channel/${BLUEY}`); await p.waitForTimeout(1200);
-  ok((await p.locator('.shelf .row').count()) === 1, 'only the approved video reaches the channel page');
+  ok((await p.locator('.rpane .row').count()) === 1, 'only the approved video reaches the channel page');
   await openParent(p); await p.click('.ptabs button[data-pane=curate]'); await p.waitForTimeout(500);
   await p.locator('#curateRoot .item:has-text("Unhide") button:has-text("Unhide")').first().click(); await p.waitForTimeout(900);
   c = await get(); ok(c.hidden.length === 0, 'Unhide brings it back to the review list');
@@ -52,19 +52,19 @@ const tz = (p) => p.evaluate(() => { const d = new Date(); return d.getHours() *
   await ctx.close(); await reset();
 
   // ---- 4. hide a video from its page (parent mode); 5. pin it to Today
-  ({ p, ctx } = await open(b, { path: `/#/video/${first.id}`, wait: '.vpage' }));
-  ok((await p.locator('.vinfo button:has-text("Hide this video")').count()) === 0, 'no Hide button for kids (parent mode is off)');
+  ({ p, ctx } = await open(b, { path: `/#/video/${first.id}`, wait: '.spread.video' }));
+  ok((await p.locator('.lpane button:has-text("Hide this video")').count()) === 0, 'no Hide button for kids (parent mode is off)');
   await openParent(p); await p.waitForTimeout(300); await p.click('#pDone'); await p.waitForTimeout(300);
-  ok((await p.locator('.vinfo button:has-text("Hide this video")').count()) === 1 && (await p.locator('.vinfo button:has-text("Pin to Today")').count()) === 1, 'parent mode shows Hide and Pin buttons');
-  await p.click('.vinfo button:has-text("Pin to Today")'); await p.waitForTimeout(900);
+  ok((await p.locator('.lpane button:has-text("Hide this video")').count()) === 1 && (await p.locator('.lpane button:has-text("Pin to Today")').count()) === 1, 'parent mode shows Hide and Pin buttons');
+  await p.click('.lpane button:has-text("Pin to Today")'); await p.waitForTimeout(900);
   c = await get(); ok(c.picks.length === 1, 'Pin to Today saves a pick');
   await p.goto(BASE + '/#/'); await p.waitForTimeout(900);
   ok((await p.locator('.shead:has-text("Picked for you")').count()) === 1, 'Today shows “Picked for you”');
   await withSettings({ picks: { on: false } }); await p.reload(); await p.waitForSelector('h1'); await p.waitForTimeout(900);
   ok((await p.locator('.shead:has-text("Picked for you")').count()) === 0, 'picks switched off: the section is gone');
   await withSettings({ picks: { on: true } });
-  await p.goto(BASE + `/#/video/${first.id}`); await p.waitForSelector('.vpage'); await openParent(p); await p.click('#pDone'); await p.waitForTimeout(300);
-  await p.click('.vinfo button:has-text("Hide this video")'); await p.waitForTimeout(1200);
+  await p.goto(BASE + `/#/video/${first.id}`); await p.waitForSelector('.spread.video'); await openParent(p); await p.click('#pDone'); await p.waitForTimeout(300);
+  await p.click('.lpane button:has-text("Hide this video")'); await p.waitForTimeout(1200);
   c = await get(); ok(c.hidden.some((x) => x.videoId === first.id), 'Hide this video saves to the hidden list');
   await p.goto(BASE + `/#/channel/${BLUEY}`); await p.waitForTimeout(1200);
   ok(!(await p.locator('.rtitle').allTextContents()).some((t) => t.includes(first.title.slice(0, 12))), 'the hidden video is gone from the channel');
@@ -97,7 +97,7 @@ const tz = (p) => p.evaluate(() => { const d = new Date(); return d.getHours() *
   await withSettings({ quiet: { on: true, ranges: [{ from: hm(now + 15), to: hm(now + 300) }] }, wind: { on: true, minutesBefore: 30, volume: 60 } });
   ({ p, ctx } = await open(b));
   ok((await p.evaluate(() => document.documentElement.dataset.wind)) === '1', 'wind-down: softer look begins 15 minutes before quiet time');
-  await p.locator('.row').first().click(); await p.waitForSelector('.vpage'); await p.click('.vpage .btn'); await p.waitForTimeout(1500);
+  await p.locator('.row').first().click(); await p.waitForSelector('.spread.video'); await p.click('.spread.video .btn'); await p.waitForTimeout(1500);
   ok((await p.getAttribute('#cVol', 'max')) === '60', 'volume slider capped at 60%');
   ok((await p.evaluate(() => window.__fake.vol)) <= 60, 'the player volume is held at or under the cap');
   await ctx.close();
@@ -107,7 +107,7 @@ const tz = (p) => p.evaluate(() => { const d = new Date(); return d.getHours() *
   // ---- 9. shows are counted after a minute, and recorded in the activity diary
   await withSettings({ shows: { on: true, perDay: 1 } });
   ({ p, ctx } = await open(b, { clock: true, speed: 0.6 }));
-  await p.locator('.row').first().click(); await p.waitForSelector('.vpage'); await p.click('.vpage .btn'); await p.waitForTimeout(800);
+  await p.locator('.row').first().click(); await p.waitForSelector('.spread.video'); await p.click('.spread.video .btn'); await p.waitForTimeout(800);
   await p.clock.runFor(30000);
   let mem = await p.evaluate(() => JSON.parse(localStorage.getItem('kidsvideos.v1')));
   ok((mem.usage.shows || 0) === 0, 'not counted before a minute of watching');
@@ -123,7 +123,7 @@ const tz = (p) => p.evaluate(() => { const d = new Date(); return d.getHours() *
   // ---- 10. break between shows (and it survives a reload)
   await withSettings({ breaks: { on: true, minutes: 1 } });
   ({ p, ctx } = await open(b, { clock: true, speed: 20 }));
-  await p.locator('.row').first().click(); await p.waitForSelector('.vpage'); await p.click('.vpage .btn'); await p.waitForTimeout(600);
+  await p.locator('.row').first().click(); await p.waitForSelector('.spread.video'); await p.click('.spread.video .btn'); await p.waitForTimeout(600);
   await p.clock.runFor(6000); await p.waitForTimeout(600);
   ok((await p.locator('#breakBox').isVisible()) && (await p.locator('#endActions').isHidden()), 'after a show: a break, and the Back button is held back');
   const t = await p.textContent('#breakTime'); ok(/^\d:\d\d left$/.test(t), 'with a countdown: ' + t);
@@ -135,16 +135,16 @@ const tz = (p) => p.evaluate(() => { const d = new Date(); return d.getHours() *
 
   // ---- 11. next episode (a choice, never autoplay)
   const pls = await (await fetch(`${BASE}/api/playlists?channel=${BLUEY}`)).json(); const pl = pls.playlists.find((x) => x.kind === 'playlist' && x.count >= 3) || pls.playlists[0];
-  ({ p, ctx } = await open(b, { path: `/#/playlist/${BLUEY}/${pl.id}`, wait: '.shelf .row', settle: 1200 }));
-  await p.locator('.shelf .row').first().click(); await p.waitForSelector('.vpage'); await p.click('.vpage .btn'); await p.waitForTimeout(600);
+  ({ p, ctx } = await open(b, { path: `/#/playlist/${BLUEY}/${pl.id}`, wait: '.rpane .row', settle: 1200 }));
+  await p.locator('.rpane .row').first().click(); await p.waitForSelector('.spread.video'); await p.click('.spread.video .btn'); await p.waitForTimeout(600);
   await p.waitForSelector('#endcard:not([hidden])', { timeout: 15000 });
   ok(await p.locator('#endNext').isVisible(), 'end card offers: ' + (await p.textContent('#endNext')).slice(0, 60));
   ok((await p.evaluate(() => (window.__calls || []).filter((x) => x === 'play' || x === 'cue').length)) <= 1, 'the next video did not start by itself');
-  await p.click('#endNext'); await p.waitForSelector('.vpage'); ok((await p.url()).includes('/video/'), 'choosing it opens the next video’s page');
+  await p.click('#endNext'); await p.waitForSelector('.spread.video'); ok((await p.url()).includes('/video/'), 'choosing it opens the next video’s page');
   await ctx.close();
   await withSettings({ nextEpisode: { on: false } });
-  ({ p, ctx } = await open(b, { path: `/#/playlist/${BLUEY}/${pl.id}`, wait: '.shelf .row', settle: 1200 }));
-  await p.locator('.shelf .row').first().click(); await p.waitForSelector('.vpage'); await p.click('.vpage .btn');
+  ({ p, ctx } = await open(b, { path: `/#/playlist/${BLUEY}/${pl.id}`, wait: '.rpane .row', settle: 1200 }));
+  await p.locator('.rpane .row').first().click(); await p.waitForSelector('.spread.video'); await p.click('.spread.video .btn');
   await p.waitForSelector('#endcard:not([hidden])', { timeout: 15000 }); ok(await p.locator('#endNext').isHidden(), 'switched off: no next-episode suggestion');
   await ctx.close(); await reset();
 
@@ -172,9 +172,9 @@ const tz = (p) => p.evaluate(() => { const d = new Date(); return d.getHours() *
   ok((await p.evaluate(() => window.tvBack())) === false, 'Back on the home page: handed back to the app (so the TV app can exit)');
   await p.goto(BASE + '/?tv=1#/library'); await p.waitForTimeout(600);
   ok((await p.evaluate(() => window.tvBack())) === true, 'Back on another page: goes back');
-  await p.locator('.crow').first().click({ force: true }).catch(() => {}); await ctx.close();
+  await p.locator('.card').first().click({ force: true }).catch(() => {}); await ctx.close();
   ({ p, ctx } = await open(b, { path: '/?tv=1' }));
-  await p.locator('.row').first().click(); await p.waitForSelector('.vpage'); await p.click('.vpage .btn'); await p.waitForTimeout(1500);
+  await p.locator('.row').first().click(); await p.waitForSelector('.spread.video'); await p.click('.spread.video .btn'); await p.waitForTimeout(1500);
   await p.keyboard.press('MediaPlayPause'); await p.waitForTimeout(300);
   ok((await p.evaluate(() => window.__calls)).includes('pause'), 'remote play/pause key pauses');
   await p.keyboard.press('MediaPlayPause'); await p.waitForTimeout(300);

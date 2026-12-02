@@ -2,11 +2,17 @@
 import { $, h, ago, fmtLen, greeting, longDate, thumbImg, title, blurb, brief, switchBtn } from './ui.js';
 import { S, channelById, categoryName, lengthOf, isDone, findVideo, loadPopular, loadPlaylists, loadPlaylistVideos, minutesLeft, saveLocal, save, allowed, settings, showsUsed, showsAllowed, quietStartsSoon } from './store.js';
 import { dots, fmtClock, minutesToQuiet, parseHM } from './rules.js';
+import { paged, layoutPagers } from './pager.js';
 
-const hooks = { rerender: () => {}, play: () => {} };
+const hooks = { rerender: () => {}, play: () => {}, flip: (fn) => fn() };
 export const setHooks = (o) => Object.assign(hooks, o);
 
-const mount = (...nodes) => { $('view').replaceChildren(...nodes.flat().filter(Boolean)); };
+const mount = (...nodes) => { $('view').replaceChildren(...nodes.flat().filter(Boolean)); layoutPagers(); };
+// Every page is a spread: a narrow left pane and a wider right pane (1 : 1.6). The right pane is a sheet that flips.
+const spread = (left, right, cls = '') => h('div', { class: 'spread' + (cls ? ' ' + cls : '') }, h('aside', { class: 'lpane' }, ...[left].flat().filter(Boolean)), h('section', { class: 'rpane' }, ...[right].flat().filter(Boolean)));
+const pagedKey = (extra = '') => location.hash + '|' + extra + '|' + (S.mem.hideWatched ? 'hw' : '');
+// Rows and headings that make up a list; the pager cuts them into pages.
+const shelfBlocks = (title, items) => [title ? h('h2', { class: 'shead', text: title }) : null, ...items];
 const note = (text) => h('p', { class: 'muted note', text });
 const loading = () => mount(note('Getting the library ready…'));
 const emptyLibrary = () => mount(h('div', { class: 'empty' }, h('h1', { text: 'The library is empty.' }), note('A parent can add channels with the lock at the top right.')));
@@ -71,18 +77,45 @@ export function renderToday() {
   if (S.loadFailed) return mount(h('div', { class: 'empty' }, h('h1', { text: "Can't reach the library." }), note('Check the internet connection.'), h('button', { class: 'btn', onclick: () => location.reload() }, 'Try again')));
   if (!S.cfg.channels.length && !S.cfg.favourites.length) return emptyLibrary();
   const { picks, cont, fresh } = todaysShelf();
-  mount(
+  const blocks = [
+    ...(picks.length ? shelfBlocks('Picked for you', picks.map((x) => videoRow(x))) : []),
+    ...(cont.length ? shelfBlocks('Pick up where you left off', cont.map((x) => videoRow(x))) : []),
+    ...shelfBlocks('Today’s shelf', fresh.length ? fresh.map((x) => videoRow(x)) : [note('Nothing new today.')]),
+    h('p', { class: 'end' }, 'That’s today’s shelf. ', h('a', { href: '#/library' }, 'Browse the library →'))];
+  mount(spread(
     h('header', { class: 'hello' },
       h('h1', { text: greeting() }),
       h('p', { class: 'date', text: longDate() }),
       ...statusLines().map((t) => h('p', { class: 'status', text: t }))),
-    picks.length ? section('Picked for you', picks.map((x) => videoRow(x))) : null,
-    cont.length ? section('Pick up where you left off', cont.map((x) => videoRow(x))) : null,
-    section('Today’s shelf', fresh.length ? fresh.map((x) => videoRow(x)) : note('Nothing new today.')),
-    h('p', { class: 'end' }, 'That’s today’s shelf. ', h('a', { href: '#/library' }, 'Browse the library →')));
+    paged(blocks, { key: pagedKey('today'), label: 'Today’s shelf' })));
 }
 
 /* ---------- Library ---------- */
+// Channels grouped by category (a category with no channels is left out; strays go under "Other").
+function groups() {
+  const known = new Set(S.cfg.categories.map((k) => k.id));
+  const g = S.cfg.categories.map((k) => ({ id: k.id, name: k.name, channels: S.cfg.channels.filter((c) => c.categoryId === k.id) }));
+  const other = S.cfg.channels.filter((c) => !known.has(c.categoryId));
+  if (other.length) g.push({ id: '_other', name: S.cfg.categories.length ? 'Other' : 'All channels', channels: other });
+  const byTitle = (a, b) => title(a.title).localeCompare(title(b.title));
+  return g.filter((x) => x.channels.length).map((x) => ({ ...x, channels: x.channels.slice().sort(byTitle) }));
+}
+const groupOf = (c) => groups().find((g) => g.channels.includes(c));
+let libCat = '';
+
+function channelCard(c) {
+  const feed = (S.feeds[c.id] || []).filter((x) => allowed({ ...x, ch: c }));
+  const fresh = feed.filter((v) => Date.now() - new Date(v.published) < 7 * 864e5).length;
+  const latest = feed.slice().sort(byNewest)[0];
+  const line = fresh ? fresh + ' new this week' : latest ? 'Latest video ' + ago(latest.published) : 'No videos yet';
+  return h('a', { class: 'card', href: '#/channel/' + c.id },
+    c.avatar ? h('img', { class: 'avatar', src: c.avatar, alt: '', loading: 'lazy' }) : h('div', { class: 'avatar blank' }),
+    h('div', { class: 'rbody' },
+      h('h3', { class: 'rtitle', text: title(c.title) }),
+      h('div', { class: 'rmeta', text: line }),
+      c.description ? h('p', { class: 'rdesc', text: blurb(c.description) }) : null));
+}
+// A channel as a result in a list (used by search).
 function channelRow(c) {
   const feed = (S.feeds[c.id] || []).filter((x) => allowed({ ...x, ch: c }));
   const fresh = feed.filter((v) => Date.now() - new Date(v.published) < 7 * 864e5).length;
@@ -99,27 +132,38 @@ function channelRow(c) {
 export function renderLibrary() {
   if (!S.loaded) return loading();
   if (!S.cfg.channels.length) return emptyLibrary();
-  const known = new Set(S.cfg.categories.map((k) => k.id));
-  const groups = S.cfg.categories.map((k) => [k.name, S.cfg.channels.filter((c) => c.categoryId === k.id)]);
-  const other = S.cfg.channels.filter((c) => !known.has(c.categoryId));
-  if (other.length) groups.push([S.cfg.categories.length ? 'Other' : '', other]);
-  mount(
-    h('header', { class: 'hello' }, h('h1', { text: 'Library' }), h('p', { class: 'date', text: S.cfg.channels.length + (S.cfg.channels.length === 1 ? ' channel' : ' channels') })),
-    groups.filter(([, chs]) => chs.length).map(([name, chs]) => section(name, chs.slice().sort((a, b) => title(a.title).localeCompare(title(b.title))).map(channelRow))));
+  const gs = groups();
+  let cur = gs.find((g) => g.id === libCat) || gs[0]; libCat = cur.id;
+  const tabs = h('nav', { class: 'vtabs', role: 'tablist', 'aria-label': 'Categories' },
+    ...gs.map((g) => h('button', { class: 'vtab', role: 'tab', type: 'button', 'aria-selected': String(g.id === cur.id), onclick: () => { if (g.id !== libCat) hooks.flip(() => { libCat = g.id; hooks.rerender(); }); } },
+      h('span', { text: g.name }), h('span', { class: 'count', text: String(g.channels.length) }))));
+  mount(spread(
+    [h('header', { class: 'hello' }, h('h1', { text: 'Library' }), h('p', { class: 'date', text: S.cfg.channels.length + (S.cfg.channels.length === 1 ? ' channel' : ' channels') })), tabs],
+    paged(cur.channels.map(channelCard), { key: pagedKey('lib:' + cur.id), pgClass: 'cards', label: cur.name })));
 }
 
 /* ---------- Channel ---------- */
 let chSort = 'new';
-const hereIs = (hash) => location.hash === hash;
+
+// The left pane of a channel page: the other channels in the same category, this one highlighted.
+function channelsPane(c) {
+  const g = groupOf(c) || { name: '', channels: [c] };
+  libCat = g.id || libCat;
+  const items = g.channels.map((x) => h('a', { class: 'chitem', href: '#/channel/' + x.id, 'aria-current': x === c ? 'page' : null },
+    x.avatar ? h('img', { class: 'avatar sm', src: x.avatar, alt: '', loading: 'lazy' }) : h('div', { class: 'avatar sm blank' }),
+    h('span', { class: 'chn', text: title(x.title) })));
+  return [
+    h('a', { class: 'back', href: '#/library' }, '← Library'),
+    h('header', { class: 'hello' }, h('h1', { class: 'cat', text: g.name || 'Channels' })),
+    paged(items, { key: pagedKey('chs:' + g.id), pgClass: 'chlist', startAt: '[aria-current]', label: 'Channels' })];
+}
 
 function channelHead(c, tab) {
   const tabs = [['videos', 'Videos', '#/channel/' + c.id], ['playlists', 'Playlists', '#/channel/' + c.id + '/playlists']];
-  return h('header', { class: 'chhead' },
-    h('a', { class: 'back', href: '#/library' }, '← Library'),
+  return h('header', { class: 'rhead' },
     h('div', { class: 'chtitle' }, c.avatar ? h('img', { class: 'avatar big', src: c.avatar, alt: '' }) : null,
-      h('div', {}, h('h1', { text: title(c.title) }), categoryName(c) ? h('p', { class: 'date', text: categoryName(c) }) : null)),
-    c.description ? h('p', { class: 'lede', text: brief(c.description, 300) }) : null,
-    h('nav', { class: 'ctabs', 'aria-label': 'Channel sections' }, ...tabs.map(([k, label, href]) => h('a', { href, 'aria-current': tab === k ? 'page' : null }, label))));
+      h('div', {}, h('h1', { text: title(c.title) }), c.description ? h('p', { class: 'lede', text: brief(c.description, 120) }) : null)),
+    h('div', { class: 'rbar' }, h('nav', { class: 'ctabs', 'aria-label': 'Channel sections' }, ...tabs.map(([k, label, href]) => h('a', { href, 'aria-current': tab === k ? 'page' : null }, label)))));
 }
 
 export function renderChannel(id, tab = 'videos') {
@@ -132,13 +176,15 @@ export function renderChannel(id, tab = 'videos') {
   const bar = h('div', { class: 'toolbar' },
     h('div', { class: 'seg', role: 'group', 'aria-label': 'Sort videos' }, ...sorts.map(([k, l]) => h('button', { 'aria-pressed': String(chSort === k), onclick: () => { chSort = k; hooks.rerender(); } }, l))),
     switchBtn(S.mem.hideWatched, (on) => { S.mem.hideWatched = on; saveLocal(); hooks.rerender(); }, 'Hide watched'));
+  head.querySelector('.rbar').append(bar);
+  const left = channelsPane(c);
 
   let list;
   if (chSort === 'top') {
     if (!S.popular[id]) {
       const here = location.hash;
       loadPopular(id).then(() => { if (location.hash === here) hooks.rerender(); });
-      return mount(head, bar, note('Getting the list…'));
+      return mount(spread(left, [head, note('Getting the list…')]));
     }
     list = S.popular[id].slice().sort((a, b) => b.views - a.views);
   } else {
@@ -146,9 +192,9 @@ export function renderChannel(id, tab = 'videos') {
     if (chSort === 'old') list.reverse();
   }
   list = list.filter((x) => allowed({ ...x, ch: c }) && !(S.mem.hideWatched && isDone(x.id)));
-  mount(head, bar,
-    section('', list.length ? list.map((v) => videoRow({ ...v, ch: c }, { channel: false })) : note('No videos to show.')),
-    h('p', { class: 'end', text: chSort === 'top' ? 'These are this channel’s most-watched videos of all time.' : 'These are the channel’s latest videos.' }));
+  mount(spread(left, [head, paged([
+    ...(list.length ? list.map((v) => videoRow({ ...v, ch: c }, { channel: false })) : [note('No videos to show.')]),
+    h('p', { class: 'end', text: chSort === 'top' ? 'These are this channel’s most-watched videos of all time.' : 'These are the channel’s latest videos.' })], { key: pagedKey('ch:' + id + chSort), label: 'Videos' })]));
 }
 
 /* ---------- Playlists (on a channel page) ---------- */
@@ -166,12 +212,12 @@ function renderChannelPlaylists(c, head) {
   const here = location.hash;
   if (!S.playlists[c.id]) {
     loadPlaylists(c.id).then(() => { if (location.hash === here) hooks.rerender(); });
-    return mount(head, note('Getting the playlists…'));
+    return mount(spread(channelsPane(c), [head, note('Getting the playlists…')]));
   }
   const pls = S.playlists[c.id];
-  mount(head,
-    section('', pls.length ? pls.map((p) => playlistRow(c, p)) : note('This channel has no playlists.')),
-    pls.length ? h('p', { class: 'end', text: 'These are the playlists on this channel.' }) : null);
+  mount(spread(channelsPane(c), [head, paged([
+    ...(pls.length ? pls.map((p) => playlistRow(c, p)) : [note('This channel has no playlists.')]),
+    pls.length ? h('p', { class: 'end', text: 'These are the playlists on this channel.' }) : null], { key: pagedKey('pls:' + c.id), label: 'Playlists' })]));
 }
 
 export function renderPlaylist(chId, plId) {
@@ -181,18 +227,19 @@ export function renderPlaylist(chId, plId) {
   const here = location.hash;
   if (!S.playlists[chId] || !S.plVideos[plId]) {
     Promise.all([loadPlaylists(chId), loadPlaylistVideos(plId)]).then(() => { if (location.hash === here) hooks.rerender(); });
-    return mount(h('a', { class: 'back', href: '#/channel/' + chId + '/playlists' }, '← ' + title(c.title) + ' · Playlists'), note('Getting the playlist…'));
+    return mount(spread(channelsPane(c), [note('Getting the playlist…')]));
   }
   const p = S.playlists[chId].find((x) => x.id === plId) || { id: plId, title: 'Playlist', count: null, kind: 'playlist' };
   const vids = S.plVideos[plId].filter((x) => allowed({ ...x, ch: channelById(x.channelId) || c }) && !(S.mem.hideWatched && isDone(x.id)));
   const total = p.count || S.plVideos[plId].length;
-  mount(
-    h('header', { class: 'chhead' },
+  mount(spread(channelsPane(c), [
+    h('header', { class: 'rhead' },
       h('a', { class: 'back', href: '#/channel/' + chId + '/playlists' }, '← ' + title(c.title) + ' · Playlists'),
       h('h1', { text: title(p.title) }),
       h('p', { class: 'date', text: [p.kind === 'series' ? 'Series' : 'Playlist', total ? total + (total === 1 ? ' video' : ' videos') : ''].filter(Boolean).join(' · ') })),
-    section('', vids.length ? vids.map((v) => videoRow({ ...v, ch: channelById(v.channelId) || c, chTitle: v.author }, { channel: false, plId })) : note('No videos to show.')),
-    h('p', { class: 'end', text: total > S.plVideos[plId].length ? 'Showing the first ' + S.plVideos[plId].length + ' of ' + total + ' videos in this playlist.' : 'That’s the end of the playlist.' }));
+    paged([
+      ...(vids.length ? vids.map((v) => videoRow({ ...v, ch: channelById(v.channelId) || c, chTitle: v.author }, { channel: false, plId })) : [note('No videos to show.')]),
+      h('p', { class: 'end', text: total > S.plVideos[plId].length ? 'Showing the first ' + S.plVideos[plId].length + ' of ' + total + ' videos in this playlist.' : 'That’s the end of the playlist.' })], { key: pagedKey('pl:' + plId), label: 'Videos' })]));
 }
 
 /* ---------- Video ---------- */
@@ -229,26 +276,26 @@ export function renderVideo(id, plId = '') {
     } }, 'Hide this video'));
   }
   const usesShow = st.shows.on && showsUsed() < showsAllowed() ? 'This will use 1 of today’s ' + showsAllowed() + ' shows.' : null;
-  mount(
-    h('a', { class: 'back', href: plId && v.ch ? '#/playlist/' + v.ch.id + '/' + plId : v.ch ? '#/channel/' + v.ch.id : '#/' }, '← ' + (plId ? 'Playlist' : v.ch ? title(v.ch.title) : 'Today')),
-    h('article', { class: 'vpage' },
+  const paras = v.description ? blurb(v.description).split('\n').filter(Boolean) : [];
+  mount(spread(
+    [h('a', { class: 'back', href: plId && v.ch ? '#/playlist/' + v.ch.id + '/' + plId : v.ch ? '#/channel/' + v.ch.id : '#/' }, '← ' + (plId ? 'Playlist' : v.ch ? title(v.ch.title) : 'Today')),
       h('div', { class: 'vstill' }, thumbImg(id, true)),
-      h('div', { class: 'vinfo' },
+      tooLong ? h('p', { class: 'status', text: 'This one is longer than the time left today.' }) : left != null ? h('p', { class: 'status', text: 'About ' + left + (left === 1 ? ' minute' : ' minutes') + ' left today.' }) : null,
+      usesShow ? h('p', { class: 'status', text: usesShow }) : null,
+      h('div', { class: 'actions' }, act)],
+    [h('header', { class: 'rhead' },
         h('h1', { text: title(v.title) }),
-        h('p', { class: 'rmeta' }, chName ? h('span', { class: 'chname', text: chName }) : null, rest ? (chName ? '· ' : '') + rest : null),
-        tooLong ? h('p', { class: 'status', text: 'This one is longer than the time left today.' }) : left != null ? h('p', { class: 'status', text: 'About ' + left + (left === 1 ? ' minute' : ' minutes') + ' left today.' }) : null,
-        usesShow ? h('p', { class: 'status', text: usesShow }) : null,
-        h('div', { class: 'actions' }, act),
-        v.description ? h('div', { class: 'desc' }, blurb(v.description).split('\n').map((p) => h('p', { text: p }))) : null)));
+        h('p', { class: 'rmeta' }, chName ? h('span', { class: 'chname', text: chName }) : null, rest ? (chName ? '· ' : '') + rest : null)),
+      paged(paras.length ? paras.map((p) => h('p', { class: 'dpara', text: p })) : [note('There is no description for this video.')], { key: pagedKey('v:' + id), pgClass: 'prose', label: 'Description' })], 'video'));
 }
 
 /* ---------- Bookmarks ---------- */
 export function renderBookmarks() {
   if (!S.loaded) return loading();
   const items = S.cfg.favourites.slice().reverse().map((f) => findVideo(f.videoId)).filter(Boolean).filter((x) => allowed(x, { curated: true }));
-  mount(
+  mount(spread(
     h('header', { class: 'hello' }, h('h1', { text: 'Bookmarks' }), h('p', { class: 'date', text: 'Videos a parent saved for you.' })),
-    section('', items.length ? items.map((v) => videoRow(v)) : note('Nothing bookmarked yet.')));
+    paged(items.length ? items.map((v) => videoRow(v)) : [note('Nothing bookmarked yet.')], { key: pagedKey('bm'), label: 'Bookmarks' })));
 }
 
 /* ---------- Search (only what is in your library) ---------- */
@@ -281,16 +328,16 @@ export function renderSearch(q) {
   if (!S.loaded) return loading();
   let query = ''; try { query = decodeURIComponent(q || '').trim(); } catch { query = String(q || ''); }
   const head = h('header', { class: 'hello' }, h('h1', { text: 'Search' }));
-  if (!query) return mount(head, note('Type in the box at the top to look through your library.'));
+  if (!query) return mount(spread(head, [note('Type in the box at the top to look through your library.')]));
   // The first search also loads each channel's most-watched list, so more of the library can be found.
   const missing = S.cfg.channels.filter((c) => !S.popular[c.id]);
   if (missing.length) { const here = location.hash; Promise.all(missing.map((c) => loadPopular(c.id))).then(() => { if (location.hash === here) hooks.rerender(); }); }
   const { channels, videos } = runSearch(query);
   const shown = videos.slice(0, 40);
   head.append(h('p', { class: 'date', text: (videos.length + channels.length ? videos.length + (videos.length === 1 ? ' video' : ' videos') + ' and ' + channels.length + (channels.length === 1 ? ' channel' : ' channels') : 'Nothing found') + ' for “' + query + '”' + (missing.length ? ' — still looking…' : '') }));
-  mount(head,
-    channels.length ? section('Channels', channels.map(channelRow)) : null,
-    shown.length ? section('Videos', shown.map((x) => videoRow(x))) : null,
+  mount(spread(head, paged([
+    ...(channels.length ? shelfBlocks('Channels', channels.map(channelRow)) : []),
+    ...(shown.length ? shelfBlocks('Videos', shown.map((x) => videoRow(x))) : []),
     !channels.length && !shown.length && !missing.length ? note('Try a shorter or different word. Search only looks at the channels and videos in this library.') : null,
-    videos.length > shown.length ? h('p', { class: 'end', text: 'Showing the first ' + shown.length + ' of ' + videos.length + ' videos. Try a more specific word.' }) : null);
+    videos.length > shown.length ? h('p', { class: 'end', text: 'Showing the first ' + shown.length + ' of ' + videos.length + ' videos. Try a more specific word.' }) : null], { key: pagedKey('s:' + query), label: 'Results' })));
 }
