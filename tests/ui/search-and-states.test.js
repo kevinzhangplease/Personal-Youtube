@@ -69,5 +69,19 @@ const rgb = (s) => (s.match(/\d+(\.\d+)?/g) || []).slice(0, 3).map(Number);
   ok((await p.locator('.row.done').count()) === 0, 'and hides the watched video');
   await ctx.close();
 
+  // ---- thumbnails off
+  await withSettings({ thumbs: { on: false } });
+  ({ p, ctx } = await open(b));
+  ok((await p.locator('.rthumb:visible').count()) === 0 && (await p.locator('.row').count()) > 0, 'thumbnails off: no pictures on the list');
+  const cn = await p.locator('.row .chname').first().evaluate((e) => [getComputedStyle(e).color, getComputedStyle(e.closest('.rmeta')).color]);
+  ok(cn[0] !== cn[1], 'thumbnails off: channel name is a different colour from the rest of the line');
+  await p.locator('.row').first().click(); await p.waitForSelector('.vpage');
+  ok((await p.locator('.vstill:visible').count()) === 0 && (await p.locator('.vpage .chname').count()) === 1, 'thumbnails off: video page has no picture, channel name in colour');
+  await ctx.close();
+  await withSettings({ thumbs: { on: true } });
+  ({ p, ctx } = await open(b));
+  ok((await p.locator('.rthumb:visible').count()) > 0, 'thumbnails on again: pictures are back');
+  await ctx.close();
+
   await b.close(); done();
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });

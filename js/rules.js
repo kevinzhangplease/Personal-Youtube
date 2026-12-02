@@ -7,6 +7,7 @@ export const DEFAULTS = {
   picks: { on: true },
   nextEpisode: { on: true },
   search: { on: true },
+  thumbs: { on: true },
   shows: { on: false, perDay: 3 },
   quiet: { on: false, ranges: [{ from: '19:30', to: '07:00' }] },
   breaks: { on: false, minutes: 2 },

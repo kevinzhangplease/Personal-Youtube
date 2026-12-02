@@ -609,3 +609,9 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appeara
 
 #endcard .screen-inner{max-width:46rem}
 #endHeading{text-wrap:balance}
+
+/* Thumbnails off: words only, channel name picks up the accent colour */
+.chname{color:var(--accent);font-weight:600}
+html[data-nothumbs] .rthumb,html[data-nothumbs] .vstill,html[data-nothumbs] #coverImg{display:none}
+html[data-nothumbs] .vpage{grid-template-columns:1fr}
+html[data-nothumbs] .chname{font-size:1.08em}

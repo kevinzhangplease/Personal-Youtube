@@ -50,6 +50,7 @@ export function renderSettingsExtra() {
       row('Review-first channels', onOff(st.review.on, (v) => commit((s) => { s.review.on = v; }, true)), 'Choose which channels need your approval in the Library tab; approve videos in the Curate tab.'),
       row('“Hide this video” button', onOff(st.hideVideo.on, (v) => commit((s) => { s.hideVideo.on = v; }, true)), 'Shown on video pages in parent mode. Videos already hidden stay hidden.'),
       row('Picks on Today', onOff(st.picks.on, (v) => commit((s) => { s.picks.on = v; }, true)), 'Videos you pin appear at the top of Today.'),
+      row('Video thumbnails', onOff(st.thumbs.on, (v) => commit((s) => { s.thumbs.on = v; }, true)), 'Show a small picture beside each video. When off, pages are words only and the channel name is shown in colour so it still stands out.'),
       row('Search box', onOff(st.search.on, (v) => commit((s) => { s.search.on = v; }, true)), 'A search at the top that looks through the videos and channels in your library (never all of YouTube).'),
       row('Suggest the next episode', onOff(st.nextEpisode.on, (v) => commit((s) => { s.nextEpisode.on = v; }, true)), 'After a video from a playlist, offer the next one as a button. Never plays by itself.')),
 

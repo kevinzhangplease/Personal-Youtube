@@ -23,12 +23,13 @@ function statusTag(id) {
 // One video as a line in a book's contents.
 function videoRow(v, { channel = true, plId = '' } = {}) {
   const w = S.mem.watched[v.id];
-  const meta = [channel && title(v.ch ? v.ch.title : v.chTitle), fmtLen(lengthOf(v.id)), v.published && ago(v.published)].filter(Boolean).join(' · ');
+  const chName = channel && title(v.ch ? v.ch.title : v.chTitle);
+  const rest = [fmtLen(lengthOf(v.id)), v.published && ago(v.published)].filter(Boolean).join(' · ');
   return h('a', { class: 'row' + (w && w.done ? ' done' : ''), href: '#/video/' + v.id + (plId ? '/' + plId : '') },
     h('div', { class: 'rthumb' }, thumbImg(v.id)),
     h('div', { class: 'rbody' },
       h('h3', { class: 'rtitle', text: title(v.title) }),
-      h('div', { class: 'rmeta' }, meta, statusTag(v.id)),
+      h('div', { class: 'rmeta' }, chName ? h('span', { class: 'chname', text: chName }) : null, rest ? (chName ? '· ' : '') + rest : null, statusTag(v.id)),
       v.description ? h('p', { class: 'rdesc', text: blurb(v.description) }) : null));
 }
 
@@ -202,7 +203,7 @@ export function renderVideo(id, plId = '') {
   const w = S.mem.watched[id];
   const len = lengthOf(id), left = minutesLeft();
   const chName = title(v.ch ? v.ch.title : v.chTitle);
-  const meta = [chName, fmtLen(len), v.published && ago(v.published)].filter(Boolean).join(' · ');
+  const rest = [fmtLen(len), v.published && ago(v.published)].filter(Boolean).join(' · ');
   const tooLong = left != null && len && len / 60 > left;
   const isFav = S.cfg.favourites.some((f) => f.videoId === id);
   const act = [h('button', { class: 'btn', onclick: () => hooks.play(v, plId) }, w && !w.done && w.t > 10 ? 'Continue' : w && w.done ? 'Watch again' : 'Play')];
@@ -234,7 +235,7 @@ export function renderVideo(id, plId = '') {
       h('div', { class: 'vstill' }, thumbImg(id, true)),
       h('div', { class: 'vinfo' },
         h('h1', { text: title(v.title) }),
-        h('p', { class: 'rmeta', text: meta }),
+        h('p', { class: 'rmeta' }, chName ? h('span', { class: 'chname', text: chName }) : null, rest ? (chName ? '· ' : '') + rest : null),
         tooLong ? h('p', { class: 'status', text: 'This one is longer than the time left today.' }) : left != null ? h('p', { class: 'status', text: 'About ' + left + (left === 1 ? ' minute' : ' minutes') + ' left today.' }) : null,
         usesShow ? h('p', { class: 'status', text: usesShow }) : null,
         h('div', { class: 'actions' }, act),

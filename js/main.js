@@ -17,6 +17,7 @@ function applyTheme() {
   const evening = mins >= 17 * 60 + 30 || mins < 6 * 60 + 30;
   document.documentElement.dataset.theme = pref === 'auto' ? (evening ? 'evening' : 'paper') : THEMES.includes(pref) ? pref : 'paper';
   $('clock').textContent = d.toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' });
+  if (S.cfg && !settings().thumbs.on) document.documentElement.dataset.nothumbs = '1'; else delete document.documentElement.dataset.nothumbs;
   if (windNow(d)) document.documentElement.dataset.wind = '1'; else delete document.documentElement.dataset.wind;   // evening wind-down
 }
 
