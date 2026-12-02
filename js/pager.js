@@ -30,19 +30,20 @@ export function paged(rawBlocks, opts = {}) {
     prev.disabled = st.cur <= 0; next.disabled = st.cur >= n - 1;
   }
 
-  function breakInto(probe) {
+  // Cut the measured items into pages: returns [start, end) index ranges.
+  function breakInto(items) {
     const H = stage.clientHeight - 2;
-    const rects = blocks.map((b) => b.getBoundingClientRect());
+    const rects = items.map((b) => b.getBoundingClientRect());
     const pages = []; let start = 0, top = rects.length ? rects[0].top : 0;
-    for (let i = 0; i < blocks.length; i++) {
+    for (let i = 0; i < items.length; i++) {
       if (i > start && rects[i].bottom - top > H) {
         let j = i;
         while (j - 1 > start && Math.abs(rects[j - 1].top - rects[i].top) < 2) j--;          // keep a row of cards together
         while (j - 1 > start && blocks[j - 1].classList.contains('shead')) j--;               // never end a page on a heading
-        pages.push(blocks.slice(start, j)); start = j; top = rects[j].top; i = j - 1;
+        pages.push([start, j]); start = j; top = rects[j].top; i = j - 1;
       }
     }
-    if (start < blocks.length || !pages.length) pages.push(blocks.slice(start));
+    if (start < items.length || !pages.length) pages.push([start, items.length]);
     return pages;
   }
 
@@ -51,11 +52,20 @@ export function paged(rawBlocks, opts = {}) {
     const flow = flowMode();
     el.classList.toggle('flow', flow);
     st.w = stage.clientWidth; st.h = stage.clientHeight;
-    if (flow) st.pages = [blocks];
+    const first = !st.els.length;
+    if (flow) { if (!first && st.sig === 'flow') return; st.sig = 'flow'; st.pages = [blocks]; }
     else {
       if (!st.h) return;
-      const probe = pageEl([]); probe.classList.add('probe'); stage.replaceChildren(probe); probe.append(...blocks);
-      st.pages = breakInto(probe);
+      // The first time the real blocks are measured; later only copies are, so nothing on screen is moved or restarted.
+      const items = first ? blocks : blocks.map((b) => b.cloneNode(true));
+      const probe = pageEl([]); probe.classList.add('probe');
+      if (first) stage.replaceChildren(probe); else stage.append(probe);
+      probe.append(...items);
+      const ranges = breakInto(items);
+      if (!first) probe.remove();
+      const sig = ranges.map(([a, b]) => b - a).join(',');
+      if (!first && sig === st.sig) return;                 // same pages as before: leave the screen alone
+      st.sig = sig; st.pages = ranges.map(([a, b]) => blocks.slice(a, b));
     }
     st.els = st.pages.map(pageEl);
     if (st.start == null) {
@@ -79,17 +89,20 @@ export function paged(rawBlocks, opts = {}) {
     if (reduced()) { stage.replaceChildren(to); return; }
     st.busy = true;
     // The old page folds up from the bottom (accordion), then the new page unfolds from the top
-    // with its items fading in one at a time.
-    clearTimeout(st.tClean); el.classList.remove('turn'); el.style.removeProperty('--d');
-    stage.replaceChildren(from); el.classList.add('leaving');
-    let step = 0;
-    const onEnd = (e) => {
-      if (e.target !== stage) return;
-      if (step === 0) { step = 1; el.classList.remove('leaving'); stage.replaceChildren(to); el.style.setProperty('--d', '250ms'); el.classList.add('turn'); }
-      else if (step === 1) { step = 2; stage.removeEventListener('animationend', onEnd); st.busy = false; }
+    // with its items fading in one at a time. (Timed by the animation itself, never by an event that might not arrive.)
+    clearTimeout(st.tClean); clearTimeout(st.tBusy); el.classList.remove('turning'); el.style.removeProperty('--d');
+    stage.replaceChildren(from);
+    const fold = stage.animate([{ clipPath: 'inset(0 -40px -40px -40px)' }, { clipPath: 'inset(0 -40px 100% -40px)' }], { duration: 450, easing: 'ease-in', fill: 'forwards' });
+    let went = false;
+    const unfold = () => {
+      if (went) return; went = true; fold.cancel();
+      stage.replaceChildren(st.els[st.cur]);
+      el.style.setProperty('--d', '250ms'); el.classList.add('turning');
+      st.tBusy = setTimeout(() => { st.busy = false; }, 800);
+      st.tClean = setTimeout(() => { el.classList.remove('turning'); el.style.removeProperty('--d'); }, 3200);
     };
-    stage.addEventListener('animationend', onEnd);
-    st.tClean = setTimeout(() => { stage.removeEventListener('animationend', onEnd); el.classList.remove('leaving', 'turn'); stage.replaceChildren(st.els[st.cur]); st.busy = false; }, 3200);
+    fold.finished.then(unfold, unfold);
+    setTimeout(unfold, 900);
   }
 
   st.layout = layout; st.go = go;

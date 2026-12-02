@@ -1,5 +1,5 @@
 // Parent area: the Curate tab (review queue, picks, hidden videos) and the Activity diary.
-import { $, h, ago, fmtLen, title, brief, thumbFallback, switchBtn } from './ui.js';
+import { $, h, ago, fmtLen, title, brief, explain, thumbFallback, switchBtn } from './ui.js';
 import { S, save, saveLocal, settings, needsReview, lengthOf } from './store.js';
 
 const setSaved = (t, bad) => { const s = $('saved'); if (s) { s.textContent = t; s.style.color = bad ? 'var(--err)' : ''; } };
@@ -28,7 +28,7 @@ export function renderCurate({ gotoSettings }) {
         h('div', { class: 'revbody' },
           h('div', { class: 'name', text: title(v.title) }),
           h('div', { class: 'muted small', text: [fmtLen(lengthOf(v.id)), v.published && ago(v.published)].filter(Boolean).join(' · ') }),
-          v.description ? h('div', { class: 'muted small', text: brief(v.description, 160) }) : null),
+          explain(v.description) ? h('div', { class: 'muted small', text: brief(explain(v.description), 160) }) : null),
         h('button', { class: 'quiet good', onclick: async () => { S.cfg.approved.push(v.id); await doSave(); rerender(); } }, '✓ Approve'),
         h('button', { class: 'quiet danger', onclick: async () => { S.cfg.hidden.push({ videoId: v.id, title: v.title }); await doSave(); rerender(); } }, 'Hide')));
     }

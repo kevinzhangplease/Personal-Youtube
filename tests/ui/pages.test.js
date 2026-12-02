@@ -52,13 +52,13 @@ const BLUEY = 'UCVzLLZkDuFGAE2BGdBuBNBg', SCI = 'UCRFIPG2u1DxKLNuE3y2SjHA';
   ok(await p.locator('.rpane .pgstage .row').count() < 15, 'Pages: only a page worth of rows is shown at once');
   const t0 = await first();
   await p.click('.rpane .turn'); await p.waitForTimeout(350);
-  ok(await p.locator('.rpane .paged.leaving').count() === 1, 'Pages: the old page is folding up (accordion)');
+  ok(await p.evaluate(() => document.querySelector('.rpane .pgstage').getAnimations().some((a) => a.playState === 'running')), 'Pages: the old page is folding up (accordion)');
   await p.waitForTimeout(450);
-  ok(await p.locator('.rpane .paged.turn').count() === 1 && await p.locator('.rpane .paged.leaving').count() === 0, 'Pages: then the new page unfolds from the top');
+  ok(await p.locator('.rpane .paged.turning').count() === 1, 'Pages: then the new page unfolds from the top');
   const op = await p.evaluate(() => [...document.querySelectorAll('.rpane .pg > *')].map((e) => +getComputedStyle(e).opacity));
   ok(op.length > 1 && op.some((o) => o < 1), 'Pages: its items are fading in (not all visible yet)');
   await p.waitForTimeout(2800);
-  ok((await num()) === 'Page 2 of ' + total && (await first()) !== t0 && await p.locator('.rpane .paged.leaving').count() === 0, 'Pages: now on page 2 with different videos');
+  ok((await num()) === 'Page 2 of ' + total && (await first()) !== t0 && await p.locator('.rpane .paged.turning').count() <= 1, 'Pages: now on page 2 with different videos');
   await p.keyboard.press('PageUp'); await p.waitForTimeout(3300);
   ok((await first()) === t0, 'Pages: PageUp goes back to page 1');
   await p.keyboard.press('PageDown'); await p.waitForTimeout(3300);
@@ -77,9 +77,22 @@ const BLUEY = 'UCVzLLZkDuFGAE2BGdBuBNBg', SCI = 'UCRFIPG2u1DxKLNuE3y2SjHA';
   // ---- Videos <-> Playlists: the sheet and title stay, only the content below folds up and unfolds
   ({ p, ctx } = await open(b, { path: '/#/channel/' + BLUEY, wait: '.rpane .row', reduced: false, settle: 1500 }));
   await p.click('.ctabs a:has-text("Playlists")'); await p.waitForTimeout(250);
-  ok(await p.locator('#view .ghost-content').count() === 1 && await p.locator('#view .rpane.ghost').count() === 0 && await p.locator('#view .rpane.enter').count() === 0, 'Tabs: only the content folds up; the sheet and title do not animate');
+  ok(await p.locator('#ghosts .ghost-content').count() === 1 && await p.locator('#ghosts .ghost').count() === 0 && await p.locator('#view .rpane.enter').count() === 0, 'Tabs: only the content folds up; the sheet and title do not animate');
   await p.waitForTimeout(3500);
-  ok(await p.locator('.rpane .plrow').count() > 0 && await p.locator('#view .ghost-content').count() === 0, 'Tabs: the playlists have arrived');
+  ok(await p.locator('.rpane .plrow').count() > 0 && await p.locator('#ghosts > *').count() === 0, 'Tabs: the playlists have arrived');
+  await ctx.close();
+
+  // ---- no lingering or flashing: change page twice in quick succession, then watch it settle
+  ({ p, ctx } = await open(b, { path: '/#/library', wait: '.card', reduced: false, settle: 800 }));
+  await p.locator('.card').first().click(); await p.waitForTimeout(300);
+  await p.click('.chitem:not([aria-current])'); await p.waitForTimeout(200);
+  const ghostInfo = await p.evaluate(() => [...document.querySelectorAll('#ghosts > *')].map((g) => ({ enter: g.classList.contains('enter') || g.classList.contains('reveal'), anims: g.querySelectorAll('.reveal, .enter, .turning').length })));
+  ok(ghostInfo.every((g) => !g.enter && g.anims === 0), 'Quick clicks: the folding copy of the old page is a still picture (no half-finished animations replaying)');
+  await p.waitForTimeout(3800);
+  ok(await p.locator('#ghosts > *').count() === 0 && (await p.textContent('.rhead h1')).includes('SciShow') && await p.evaluate(() => [...document.querySelectorAll('.rpane .pg > *')].every((e) => +getComputedStyle(e).opacity === 1)), 'Quick clicks: after the animation only the new page is left, fully shown');
+  // the page must not rebuild itself (and replay its fades) when its size changes by a few pixels
+  const same = await p.evaluate(async () => { const row = document.querySelector('.rpane .pg > *'); const stage = document.querySelector('.rpane .pgstage'); stage.style.marginBottom = '3px'; await new Promise((r) => setTimeout(r, 400)); const row2 = document.querySelector('.rpane .pg > *'); stage.style.marginBottom = ''; return row === row2; });
+  ok(same, 'A small size change does not rebuild the page');
   await ctx.close();
 
   // ---- phones: one column that scrolls (no flipping)

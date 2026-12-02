@@ -1,3 +1,4 @@
+import { cleanDescription } from './explain.js';
 // Small helpers shared by every screen.
 export const $ = (id) => document.getElementById(id);
 
@@ -48,6 +49,9 @@ export function blurb(s) {
     return core.length >= 4 && core === core.toUpperCase() && !ACRO.has(core) ? w[0] + w.slice(1).toLowerCase() : w;
   });
 }
+
+// A video's description with the plugs removed (sponsors, subscribe asks, links, credits): only what explains the video.
+export const explain = (s) => blurb(cleanDescription(s));
 
 // A short passage: tidy, one paragraph, ending at a sentence when one fits.
 export function brief(text, max = 240) {

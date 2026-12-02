@@ -1,5 +1,5 @@
 // The screens: Today, Library, Channel, Video, Bookmarks.
-import { $, h, ago, fmtLen, greeting, longDate, thumbImg, title, blurb, brief, switchBtn } from './ui.js';
+import { $, h, ago, fmtLen, greeting, longDate, thumbImg, title, blurb, brief, explain, switchBtn } from './ui.js';
 import { S, channelById, categoryName, lengthOf, isDone, findVideo, loadPopular, loadPlaylists, loadPlaylistVideos, minutesLeft, saveLocal, save, allowed, settings, showsUsed, showsAllowed, quietStartsSoon } from './store.js';
 import { dots, fmtClock, minutesToQuiet, parseHM } from './rules.js';
 import { paged, layoutPagers } from './pager.js';
@@ -7,8 +7,7 @@ import { paged, layoutPagers } from './pager.js';
 const hooks = { rerender: () => {}, play: () => {}, flip: (fn) => fn(), loaded: () => {} };
 export const setHooks = (o) => Object.assign(hooks, o);
 
-// (A sheet that is still folding away stays in place when the screen underneath is refreshed.)
-const mount = (...nodes) => { const v = $('view'), keep = [...v.children].filter((c) => c.classList.contains('ghost') || c.classList.contains('ghost-content')); v.replaceChildren(...nodes.flat().filter(Boolean), ...keep); layoutPagers(); };
+const mount = (...nodes) => { $('view').replaceChildren(...nodes.flat().filter(Boolean)); layoutPagers(); };
 // Every page is a spread: a narrow left pane and a wider right pane (1 : 2). The right pane is a sheet that fades between pages.
 const spread = (left, right, cls = '') => h('div', { class: 'spread' + (cls ? ' ' + cls : '') }, h('aside', { class: 'lpane' }, ...[left].flat().filter(Boolean)), h('section', { class: 'rpane' }, ...[right].flat().filter(Boolean)));
 const pagedKey = (extra = '') => location.hash + '|' + extra + '|' + (S.mem.hideWatched ? 'hw' : '');
@@ -37,7 +36,7 @@ function videoRow(v, { channel = true, plId = '' } = {}) {
     h('div', { class: 'rbody' },
       h('h3', { class: 'rtitle', text: title(v.title) }),
       h('div', { class: 'rmeta' }, chName ? h('span', { class: 'chname', text: chName }) : null, rest ? (chName ? '· ' : '') + rest : null, statusTag(v.id)),
-      v.description ? h('p', { class: 'rdesc', text: blurb(v.description) }) : null));
+      explain(v.description) ? h('p', { class: 'rdesc', text: explain(v.description) }) : null));
 }
 
 const section = (title, ...kids) => h('section', { class: 'shelf' }, title ? h('h2', { class: 'shead', text: title }) : null, ...kids);
@@ -302,7 +301,7 @@ export function renderVideo(id, plId = '') {
     } }, 'Hide this video'));
   }
   const usesShow = st.shows.on && showsUsed() < showsAllowed() ? 'This will use 1 of today’s ' + showsAllowed() + ' shows.' : null;
-  const paras = v.description ? blurb(v.description).split('\n').filter(Boolean) : [];
+  const paras = explain(v.description).split('\n').filter(Boolean);
   mount(spread(
     [h('a', { class: 'back', href: plId && v.ch ? '#/playlist/' + v.ch.id + '/' + plId : v.ch ? '#/channel/' + v.ch.id : '#/' }, '← ' + (plId ? 'Playlist' : v.ch ? title(v.ch.title) : 'Today')),
       h('div', { class: 'vstill' }, thumbImg(id, true)),
@@ -343,7 +342,7 @@ export function runSearch(query) {
   const hit = (hay) => tokens.every((t) => hay.includes(t));
   const channels = S.cfg.channels.filter((c) => hit(norm(title(c.title) + ' ' + c.description + ' ' + categoryName(c))));
   const videos = everyVideo().map((v) => {
-    const t = norm(title(v.title)), ch = norm(title(v.ch ? v.ch.title : v.chTitle)), d = norm(blurb(v.description));
+    const t = norm(title(v.title)), ch = norm(title(v.ch ? v.ch.title : v.chTitle)), d = norm(explain(v.description));
     if (!hit(t + ' ' + ch + ' ' + d)) return null;
     return { v, score: tokens.every((x) => t.includes(x)) ? 3 : tokens.every((x) => (t + ' ' + ch).includes(x)) ? 2 : 1 };
   }).filter(Boolean).sort((a, b) => b.score - a.score || byNewest(a.v, b.v)).map((x) => x.v);

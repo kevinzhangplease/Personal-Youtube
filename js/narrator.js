@@ -1,4 +1,4 @@
-import { title as tidyTitle, brief } from './ui.js';
+import { title as tidyTitle, brief, explain } from './ui.js';
 
 // Reads the title card aloud using the browser's built-in speech (free, nothing is sent anywhere).
 // Quality depends on the voices installed on the device (Edge and Chrome on Windows have the most natural ones).
@@ -96,7 +96,7 @@ function spokenTitle(t, channel) {
 
 // A brief description, ending at a sentence when one fits, always ending in punctuation.
 export function briefDesc(text) {
-  const b = brief(text, 240).replace(/…$/, '.');
+  const b = brief(explain(text), 240).replace(/…$/, '.');
   return b && !/[.!?]$/.test(b) ? b + '.' : b;
 }
 

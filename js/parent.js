@@ -1,5 +1,5 @@
 // Parent area: PIN, adding channels, categories, bookmarks, limits.
-import { $, h, thumbFallback, title, blurb } from './ui.js';
+import { $, h, thumbFallback, title, blurb, explain } from './ui.js';
 import { S, api, save, loadFeeds, saveLocal, freshUsage } from './store.js';
 import { speak, supported, englishVoices, pickVoice } from './narrator.js';
 import { renderCurate, renderActivity } from './curate.js';
@@ -158,7 +158,7 @@ export function initParent() {
       if (cfg.categories.length) sel.value = cfg.categories[0].id;
       out.replaceChildren(h('div', { class: 'result' },
         h('div', { class: 'item' }, r.avatar ? h('img', { src: r.avatar, alt: '' }) : null, h('div', { class: 'name', text: title(r.title) })),
-        r.description ? h('p', { class: 'muted', text: blurb(r.description) }) : null,
+        explain(r.description) ? h('p', { class: 'muted', text: explain(r.description) }) : null,
         h('div', { class: 'row2' }, h('span', {}, 'Category:'), sel,
           h('button', { class: 'btn', onclick: async () => {
             let catId = sel.value;

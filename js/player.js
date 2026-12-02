@@ -1,5 +1,5 @@
 // The locked-down player: YouTube's own player underneath, our own glass and controls on top.
-import { $, fmtTime, fmtLen, thumbUrl, title, blurb, brief } from './ui.js';
+import { $, fmtTime, fmtLen, thumbUrl, title, blurb, brief, explain } from './ui.js';
 import { S, saveLocal, limitSecs, overLimit, closedState, settings, windNow, logShow } from './store.js';
 import { speak, supported as speechSupported, buildScript, briefDesc } from './narrator.js';
 
@@ -72,7 +72,7 @@ function maybeStart() {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const longDate = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-CA', { day: 'numeric', month: 'long', year: 'numeric' }); };
 function shortBlurb(text) {
-  const first = blurb(text || '').split('\n').find((x) => x.trim()) || '';
+  const first = explain(text || '').split('\n').find((x) => x.trim()) || '';
   return first.length > 260 ? first.slice(0, 260).replace(/\s+\S*$/, '') + '…' : first;
 }
 

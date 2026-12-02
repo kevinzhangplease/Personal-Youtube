@@ -18,6 +18,9 @@ bad=0
 echo "== unit: rules"
 node tests/unit/rules.test.mjs 2>&1 | grep -v "Warning\|Reparsing\|eliminate\|trace-warn" | tail -3 || true
 node tests/unit/rules.test.mjs >/dev/null 2>&1 || bad=$((bad+1))
+echo "== unit: descriptions"
+node tests/unit/explain.test.mjs 2>&1 | grep -v "Warning\|Reparsing\|eliminate\|trace-warn" | tail -8
+node tests/unit/explain.test.mjs >/dev/null 2>&1 || bad=$((bad+1))
 
 for f in core pages features search-and-states break-scenes player-options narration motion playlists alignment widescreen; do
   echo; echo "== ui: $f"; seed

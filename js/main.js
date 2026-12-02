@@ -53,17 +53,27 @@ function sheetTransition(fn, { slide = false, contentOnly = false } = {}) {
   let ghost = null;
   const src = live && old ? (contentOnly ? old.querySelector(':scope > .paged') : old) : null;
   if (src) {
-    const vr = v.getBoundingClientRect(), r = src.getBoundingClientRect();
+    const r = src.getBoundingClientRect();
     ghost = src.cloneNode(true); ghost.classList.add(contentOnly ? 'ghost-content' : 'ghost'); ghost.setAttribute('aria-hidden', 'true');
-    Object.assign(ghost.style, { position: 'absolute', left: (r.left - vr.left) + 'px', top: (r.top - vr.top) + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0' });
+    // the copy is a still picture of the old page: strip any animation state it was caught in
+    for (const e of [ghost, ...ghost.querySelectorAll('*')]) e.classList.remove('reveal', 'enter', 'turning');
+    ghost.style.removeProperty('--d');
+    Object.assign(ghost.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0' });
   }
   fn();
-  if (ghost) { v.append(ghost); ghost.addEventListener('animationend', () => ghost.remove(), { once: true }); setTimeout(() => ghost.remove(), 1400); }
+  if (ghost) {
+    // it lives in its own layer, so refreshing the screen underneath can't disturb it
+    let layer = document.getElementById('ghosts'); if (!layer) { layer = document.createElement('div'); layer.id = 'ghosts'; document.body.append(layer); }
+    layer.append(ghost);
+    const gone = () => ghost.remove();
+    ghost.animate([{ clipPath: 'inset(0 -40px -40px -40px)' }, { clipPath: 'inset(0 -40px 100% -40px)' }], { duration: contentOnly ? 450 : 650, easing: 'ease-in', fill: 'forwards' }).finished.then(gone, gone);
+    setTimeout(gone, 1500);
+  }
   const nr = v.querySelector('.rpane');
   if (live && nr) {
     const target = contentOnly && ghost ? nr.querySelector(':scope > .paged') : nr;
     if (target) {
-      target.style.setProperty('--d', ghost ? (contentOnly ? '450ms' : '600ms') : '0ms');
+      target.style.setProperty('--d', ghost ? (contentOnly ? '450ms' : '650ms') : '0ms');
       target.classList.add('reveal'); if (target === nr) target.classList.add('enter');
       setTimeout(() => { target.classList.remove('reveal', 'enter'); target.style.removeProperty('--d'); }, 4200);
     }

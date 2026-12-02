@@ -15,7 +15,7 @@ Live at the Vercel address for this project; the library (channels, categories, 
 - Every page is two panes (left : right = 1 : 2, so a third and two thirds). **Today:** greeting, date and shows-today on the left, the shelf on the right. **Library:** categories as tabs on the left, channels as cards (two per row) on the right. **Channel:** the category's channels on the left (this one highlighted), its videos on the right. **Video:** picture and Play on the left, title and description on the right.
 - The right pane is a notepad sheet. A list that doesn't fit is cut into pages; **Turn the page ›** (or `PageDown`) fades the page out and the next one in, **‹ Back** (or `PageUp`) goes back. Going Back from a video returns to the same page.
 - Phones and very short screens fall back to one scrolling column. The parent area is a settings panel and still scrolls.
-- `js/pager.js` does the measuring and fading.
+- `js/pager.js` does the measuring and the page folding; `js/explain.js` trims video descriptions down to the part that explains the video (sponsors, subscribe asks, links, credits and curriculum notes are removed).
 
 ## The parent area
 | Tab | What it does |
