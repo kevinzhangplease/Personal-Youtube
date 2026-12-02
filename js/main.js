@@ -44,8 +44,8 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DEPTH = { today: 0, library: 1, bookmarks: 1, search: 1, channel: 2, playlist: 3, video: 4 };
 let lastName = route().name, navToken = 0;
 
-// A page of the notepad: the old right-hand sheet flips up and away while the new one is already underneath.
-// (A copy of the old sheet is laid over the new screen and animated; the real screen is already up to date.)
+// Changing page: the old right-hand sheet fades out slowly, then the new one fades in.
+// (A copy of the old sheet is laid over the new screen and faded; the real screen is already up to date.)
 function flipTransition(fn, { slide = false } = {}) {
   const v = $('view'), old = v.querySelector('.rpane');
   let ghost = null;
@@ -59,6 +59,7 @@ function flipTransition(fn, { slide = false } = {}) {
     v.append(ghost);
     ghost.addEventListener('animationend', () => ghost.remove(), { once: true }); setTimeout(() => ghost.remove(), 1200);
   }
+  const nr = v.querySelector('.rpane'); if (ghost && nr) nr.classList.add('fade-in-late');
   const lp = v.querySelector('.lpane');
   if (slide && lp && !reduced()) lp.classList.add('slide-in');
 }

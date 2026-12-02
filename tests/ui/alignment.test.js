@@ -34,7 +34,7 @@ const ROUTES = [['today', '#/'], ['channel-playlists', '#/channel/UCVzLLZkDuFGAE
       });
       const tag = `${w}px ${name}`;
       if (r.lpLeft != null) ok(Math.abs(r.lpLeft - r.edge) <= 1, `${tag}: left pane sits on the page edge (${r.lpLeft.toFixed(1)} vs ${r.edge.toFixed(1)})`);
-      if (!flow && r.ratio != null) ok(Math.abs(r.ratio - 1.6) < 0.03, `${tag}: right pane is 1.6 × the left (${r.ratio.toFixed(3)})`);
+      if (!flow && r.ratio != null) ok(Math.abs(r.ratio - 2) < 0.03, `${tag}: right pane is 2 × the left (one third : two thirds) (${r.ratio.toFixed(3)})`);
       if (!flow) ok(r.docH <= r.vh + 1, `${tag}: no vertical scrolling (page ${r.docH}px, window ${r.vh}px)`);
       if (!flow && r.overflow != null) ok(r.overflow === 0, `${tag}: nothing spills out of the sheet (${r.overflow} spilled)`);
       if (r.pad) ok(r.pad.every((v) => Math.abs(v - r.pad[0]) < 0.5 || Math.abs(v - r.pad[1]) < 0.5), `${tag}: row padding ${r.pad.join('/')}`);

@@ -618,14 +618,14 @@ html[data-nothumbs] .chname{font-size:1.08em}
 
 /* =====================================================================
    Spreads: no scrolling. Every page is two panes (left : right = 1 : 1.6).
-   The right pane is a notepad sheet; long lists are cut into pages that flip up.
+   The right pane is a notepad sheet; long lists are cut into pages that fade from one to the next.
    (Phones and very short screens fall back to one scrolling column.)
    ===================================================================== */
 html,body{height:100%;overflow:hidden}
 body{display:flex;flex-direction:column;min-height:0}
 #top{flex:0 0 auto;padding:var(--s2) var(--edge)}
 #view.book{flex:1 1 auto;min-height:0;padding:var(--s2) var(--edge) var(--s3);position:relative;perspective:2400px;overflow:hidden;transition:none;display:flex;flex-direction:column}
-.spread{flex:1 1 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);grid-template-rows:minmax(0,1fr);gap:var(--s5);min-height:0}
+.spread{flex:1 1 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);grid-template-rows:minmax(0,1fr);gap:var(--s5);min-height:0}
 .lpane{min-width:0;min-height:0;display:flex;flex-direction:column;gap:var(--s3);overflow:hidden;padding-top:var(--s2)}
 .lpane .hello h1{font-size:var(--step-4)}
 .lpane h1.cat{font-size:var(--step-3)}
@@ -666,12 +666,8 @@ body{display:flex;flex-direction:column;min-height:0}
 .pager button:disabled{opacity:.35;cursor:default}
 .lpane .pager{font-size:.85rem}
 
-/* page-flip: the page lifts at its top edge and flips up and away (and flips back down to return) */
-.flip-up{z-index:3;animation:flipUp 720ms cubic-bezier(.5,.05,.55,.95) forwards}
-.flip-down{z-index:3;animation:flipDown 720ms cubic-bezier(.45,.05,.5,.95) both}
-@keyframes flipUp{0%{transform:rotateX(0);filter:brightness(1)}100%{transform:rotateX(-105deg);filter:brightness(.7)}}
-@keyframes flipDown{0%{transform:rotateX(-105deg);filter:brightness(.7)}100%{transform:rotateX(0);filter:brightness(1)}}
-.rpane.ghost{z-index:5;pointer-events:none;animation:flipUp 760ms cubic-bezier(.5,.05,.55,.95) forwards}
+/* the sheet being replaced, and the left pane sliding in */
+.rpane.ghost{z-index:5;pointer-events:none}
 .lpane.slide-in{animation:slideIn 650ms cubic-bezier(.2,.7,.2,1) both}
 @keyframes slideIn{from{transform:translateX(38%);opacity:0}to{transform:none;opacity:1}}
 
@@ -739,3 +735,11 @@ html[data-nothumbs] .lpane .vstill{display:none}
 :root{font-size:clamp(15px,.95vw,20px)}
 @media (max-width:820px),(max-height:520px){:root{font-size:clamp(16px,2.4vw,19px)}}
 .lpane .pg{background:transparent}
+
+/* slow fades instead of flips: out, then in */
+.fade-out{animation:fadeOut 550ms ease-in forwards}
+.fade-in{animation:fadeIn 650ms ease-out both}
+.rpane.ghost{animation:fadeOut 600ms ease-in forwards}
+.rpane.fade-in-late{animation:fadeIn 650ms ease-out 500ms both}
+@keyframes fadeOut{from{opacity:1}to{opacity:0}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}

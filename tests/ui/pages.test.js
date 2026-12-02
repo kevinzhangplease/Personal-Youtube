@@ -1,4 +1,4 @@
-// Two-pane pages with no scrolling: layout, page flips, library tabs, channel pane. (Run through run-all.sh.)
+// Two-pane pages with no scrolling: layout, page fades, library tabs, channel pane. (Run through run-all.sh.)
 const { chromium } = require('playwright');
 const { BASE, ok, done, put, reset, open } = require('../lib/helpers');
 const BLUEY = 'UCVzLLZkDuFGAE2BGdBuBNBg', SCI = 'UCRFIPG2u1DxKLNuE3y2SjHA';
@@ -13,7 +13,7 @@ const BLUEY = 'UCVzLLZkDuFGAE2BGdBuBNBg', SCI = 'UCRFIPG2u1DxKLNuE3y2SjHA';
   ok(await p.locator('.lpane h1').count() === 1 && (await p.textContent('.lpane')).match(/\d{1,2}/) !== null, 'Today: greeting and date are in the left pane');
   ok(await p.locator('.rpane .row').count() >= 1 && await p.locator('.lpane .row').count() === 0, 'Today: the videos are in the right pane');
   const sz = await p.evaluate(() => { const l = document.querySelector('.lpane').getBoundingClientRect(), r = document.querySelector('.rpane').getBoundingClientRect(); return { l: l.width, r: r.width, scroll: document.documentElement.scrollHeight - innerHeight }; });
-  ok(Math.abs(sz.r / sz.l - 1.6) < 0.03, `Today: right pane is 1.6 × the left (${(sz.r / sz.l).toFixed(3)})`);
+  ok(Math.abs(sz.r / sz.l - 2) < 0.03, `Today: right pane is twice the left (${(sz.r / sz.l).toFixed(3)})`);
   ok(sz.scroll <= 1, 'Today: page does not scroll');
   await ctx.close();
 
@@ -43,7 +43,7 @@ const BLUEY = 'UCVzLLZkDuFGAE2BGdBuBNBg', SCI = 'UCRFIPG2u1DxKLNuE3y2SjHA';
   ok((await p.textContent('.rhead h1')).includes('SciShow') && (await p.textContent('.lpane .chitem[aria-current]')).includes('SciShow'), 'Channel: picking another channel on the left switches the right pane and the highlight');
   await ctx.close();
 
-  // ---- page turning (with real motion): the page flips up, Back flips it down, keys work, Back button remembers the page
+  // ---- page turning (with real motion): the page fades out then in, keys work, Back button remembers the page
   ({ p, ctx } = await open(b, { path: '/#/channel/' + BLUEY, wait: '.rpane .row', reduced: false, settle: 1500 }));
   const num = () => p.textContent('.rpane .pgnum');
   const first = () => p.locator('.rpane .pgstage .row .rtitle').first().textContent();
@@ -52,21 +52,22 @@ const BLUEY = 'UCVzLLZkDuFGAE2BGdBuBNBg', SCI = 'UCRFIPG2u1DxKLNuE3y2SjHA';
   ok(await p.locator('.rpane .pgstage .row').count() < 15, 'Pages: only a page worth of rows is shown at once');
   const t0 = await first();
   await p.click('.rpane .turn'); await p.waitForTimeout(350);
-  ok(await p.locator('.rpane .pg.flip-up').count() === 1, 'Pages: the old page is flipping up');
-  ok(await p.evaluate(() => { const e = document.querySelector('.rpane .pg.flip-up'); return getComputedStyle(e).transformOrigin.split(' ')[1] === '0px' && getComputedStyle(e).transform !== 'none'; }), 'Pages: it is hinged at the top and rotating');
-  await p.waitForTimeout(900);
-  ok((await num()) === 'Page 2 of ' + total && (await first()) !== t0 && await p.locator('.flip-up').count() === 0, 'Pages: now on page 2 with different videos');
-  await p.keyboard.press('PageUp'); await p.waitForTimeout(1100);
-  ok((await first()) === t0 && await p.locator('.flip-down').count() === 0, 'Pages: PageUp flips back to page 1');
-  await p.keyboard.press('PageDown'); await p.waitForTimeout(1100);
-  await p.keyboard.press('PageDown'); await p.waitForTimeout(1100);
+  ok(await p.locator('.rpane .pg.fade-out').count() === 1 && await p.evaluate(() => { const o = +getComputedStyle(document.querySelector('.rpane .pg.fade-out')).opacity; return o > 0 && o < 1; }), 'Pages: the old page is slowly fading out');
+  await p.waitForTimeout(450);
+  ok(await p.locator('.rpane .pg.fade-in').count() === 1, 'Pages: then the new page fades in');
+  await p.waitForTimeout(1100);
+  ok((await num()) === 'Page 2 of ' + total && (await first()) !== t0 && await p.locator('.fade-out, .fade-in').count() === 0, 'Pages: now on page 2 with different videos');
+  await p.keyboard.press('PageUp'); await p.waitForTimeout(1500);
+  ok((await first()) === t0, 'Pages: PageUp goes back to page 1');
+  await p.keyboard.press('PageDown'); await p.waitForTimeout(1500);
+  await p.keyboard.press('PageDown'); await p.waitForTimeout(1500);
   ok((await num()) === 'Page 3 of ' + total, 'Pages: PageDown twice reaches page 3');
   const t3 = await first();
   await p.locator('.rpane .row').first().click(); await p.waitForSelector('.spread.video'); await p.waitForTimeout(1500);
   await p.goBack(); await p.waitForSelector('.rpane .row'); await p.waitForTimeout(1500);
   ok((await num()) === 'Page 3 of ' + total && (await first()) === t3, 'Pages: Back from a video returns to the same page');
   // last page: Turn the page disabled, Back enabled
-  for (let i = 3; i < total; i++) { await p.keyboard.press('PageDown'); await p.waitForTimeout(1000); }
+  for (let i = 3; i < total; i++) { await p.keyboard.press('PageDown'); await p.waitForTimeout(1500); }
   ok(await p.locator('.rpane .turn').isDisabled() && await p.locator('.rpane button[aria-label="Previous page"]').isEnabled(), 'Pages: on the last page “Turn the page” is off');
   ok(await p.evaluate(() => document.documentElement.scrollHeight - innerHeight) <= 1, 'Pages: the browser page never scrolls');
   await ctx.close();

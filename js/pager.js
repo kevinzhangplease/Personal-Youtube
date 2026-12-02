@@ -1,5 +1,5 @@
 // Pages instead of scrolling. A "pager" takes a list of blocks (rows, cards, headings), measures how many fit
-// in the space it is given, and lays them out as pages that flip up like the sheets of a notepad.
+// in the space it is given, and lays them out as pages that fade from one to the next.
 import { h } from './ui.js';
 
 const FLOW = '(max-width:820px), (max-height:520px)';          // phones and very short screens just scroll
@@ -79,10 +79,11 @@ export function paged(rawBlocks, opts = {}) {
     if (reduced()) { stage.replaceChildren(to); return; }
     st.busy = true;
     let done = false;
-    const finish = () => { if (done) return; done = true; from.classList.remove('flip-up'); to.classList.remove('flip-down'); stage.replaceChildren(st.els[st.cur]); st.busy = false; };
-    if (forward) { stage.replaceChildren(to, from); from.classList.add('flip-up'); from.addEventListener('animationend', finish, { once: true }); }
-    else { stage.replaceChildren(from, to); to.classList.add('flip-down'); to.addEventListener('animationend', finish, { once: true }); }
-    setTimeout(finish, 1100);
+    // slow fade: the old page fades out, then the new page fades in
+    const finish = () => { if (done) return; done = true; from.classList.remove('fade-out'); to.classList.remove('fade-in'); stage.replaceChildren(st.els[st.cur]); st.busy = false; };
+    stage.replaceChildren(from); from.classList.add('fade-out');
+    from.addEventListener('animationend', () => { if (done) return; stage.replaceChildren(to); to.classList.add('fade-in'); to.addEventListener('animationend', finish, { once: true }); }, { once: true });
+    setTimeout(finish, 1600);
   }
 
   st.layout = layout; st.go = go;
