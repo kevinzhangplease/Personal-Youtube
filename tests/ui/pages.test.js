@@ -43,7 +43,7 @@ const BLUEY = 'UCVzLLZkDuFGAE2BGdBuBNBg', SCI = 'UCRFIPG2u1DxKLNuE3y2SjHA';
   ok((await p.textContent('.rhead h1')).includes('SciShow') && (await p.textContent('.lpane .chitem[aria-current]')).includes('SciShow'), 'Channel: picking another channel on the left switches the right pane and the highlight');
   await ctx.close();
 
-  // ---- page turning (with real motion): the page fades out then in, keys work, Back button remembers the page
+  // ---- page turning (with real motion): the page folds up and unfolds, keys work, Back button remembers the page
   ({ p, ctx } = await open(b, { path: '/#/channel/' + BLUEY, wait: '.rpane .row', reduced: false, settle: 1500 }));
   const num = () => p.textContent('.rpane .pgnum');
   const first = () => p.locator('.rpane .pgstage .row .rtitle').first().textContent();
@@ -52,24 +52,34 @@ const BLUEY = 'UCVzLLZkDuFGAE2BGdBuBNBg', SCI = 'UCRFIPG2u1DxKLNuE3y2SjHA';
   ok(await p.locator('.rpane .pgstage .row').count() < 15, 'Pages: only a page worth of rows is shown at once');
   const t0 = await first();
   await p.click('.rpane .turn'); await p.waitForTimeout(350);
-  ok(await p.locator('.rpane .pg.fade-out').count() === 1 && await p.evaluate(() => { const o = +getComputedStyle(document.querySelector('.rpane .pg.fade-out')).opacity; return o > 0 && o < 1; }), 'Pages: the old page is slowly fading out');
+  ok(await p.locator('.rpane .paged.leaving').count() === 1, 'Pages: the old page is folding up (accordion)');
   await p.waitForTimeout(450);
-  ok(await p.locator('.rpane .pg.fade-in').count() === 1, 'Pages: then the new page fades in');
-  await p.waitForTimeout(1100);
-  ok((await num()) === 'Page 2 of ' + total && (await first()) !== t0 && await p.locator('.fade-out, .fade-in').count() === 0, 'Pages: now on page 2 with different videos');
-  await p.keyboard.press('PageUp'); await p.waitForTimeout(1500);
+  ok(await p.locator('.rpane .paged.turn').count() === 1 && await p.locator('.rpane .paged.leaving').count() === 0, 'Pages: then the new page unfolds from the top');
+  const op = await p.evaluate(() => [...document.querySelectorAll('.rpane .pg > *')].map((e) => +getComputedStyle(e).opacity));
+  ok(op.length > 1 && op.some((o) => o < 1), 'Pages: its items are fading in (not all visible yet)');
+  await p.waitForTimeout(2800);
+  ok((await num()) === 'Page 2 of ' + total && (await first()) !== t0 && await p.locator('.rpane .paged.leaving').count() === 0, 'Pages: now on page 2 with different videos');
+  await p.keyboard.press('PageUp'); await p.waitForTimeout(3300);
   ok((await first()) === t0, 'Pages: PageUp goes back to page 1');
-  await p.keyboard.press('PageDown'); await p.waitForTimeout(1500);
-  await p.keyboard.press('PageDown'); await p.waitForTimeout(1500);
+  await p.keyboard.press('PageDown'); await p.waitForTimeout(3300);
+  await p.keyboard.press('PageDown'); await p.waitForTimeout(3300);
   ok((await num()) === 'Page 3 of ' + total, 'Pages: PageDown twice reaches page 3');
   const t3 = await first();
   await p.locator('.rpane .row').first().click(); await p.waitForSelector('.spread.video'); await p.waitForTimeout(1500);
   await p.goBack(); await p.waitForSelector('.rpane .row'); await p.waitForTimeout(1500);
   ok((await num()) === 'Page 3 of ' + total && (await first()) === t3, 'Pages: Back from a video returns to the same page');
   // last page: Turn the page disabled, Back enabled
-  for (let i = 3; i < total; i++) { await p.keyboard.press('PageDown'); await p.waitForTimeout(1500); }
+  for (let i = 3; i < total; i++) { await p.keyboard.press('PageDown'); await p.waitForTimeout(3300); }
   ok(await p.locator('.rpane .turn').isDisabled() && await p.locator('.rpane button[aria-label="Previous page"]').isEnabled(), 'Pages: on the last page “Turn the page” is off');
   ok(await p.evaluate(() => document.documentElement.scrollHeight - innerHeight) <= 1, 'Pages: the browser page never scrolls');
+  await ctx.close();
+
+  // ---- Videos <-> Playlists: the sheet and title stay, only the content below folds up and unfolds
+  ({ p, ctx } = await open(b, { path: '/#/channel/' + BLUEY, wait: '.rpane .row', reduced: false, settle: 1500 }));
+  await p.click('.ctabs a:has-text("Playlists")'); await p.waitForTimeout(250);
+  ok(await p.locator('#view .ghost-content').count() === 1 && await p.locator('#view .rpane.ghost').count() === 0 && await p.locator('#view .rpane.enter').count() === 0, 'Tabs: only the content folds up; the sheet and title do not animate');
+  await p.waitForTimeout(3500);
+  ok(await p.locator('.rpane .plrow').count() > 0 && await p.locator('#view .ghost-content').count() === 0, 'Tabs: the playlists have arrived');
   await ctx.close();
 
   // ---- phones: one column that scrolls (no flipping)

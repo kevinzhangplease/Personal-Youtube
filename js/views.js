@@ -4,10 +4,11 @@ import { S, channelById, categoryName, lengthOf, isDone, findVideo, loadPopular,
 import { dots, fmtClock, minutesToQuiet, parseHM } from './rules.js';
 import { paged, layoutPagers } from './pager.js';
 
-const hooks = { rerender: () => {}, play: () => {}, flip: (fn) => fn() };
+const hooks = { rerender: () => {}, play: () => {}, flip: (fn) => fn(), loaded: () => {} };
 export const setHooks = (o) => Object.assign(hooks, o);
 
-const mount = (...nodes) => { $('view').replaceChildren(...nodes.flat().filter(Boolean)); layoutPagers(); };
+// (A sheet that is still folding away stays in place when the screen underneath is refreshed.)
+const mount = (...nodes) => { const v = $('view'), keep = [...v.children].filter((c) => c.classList.contains('ghost') || c.classList.contains('ghost-content')); v.replaceChildren(...nodes.flat().filter(Boolean), ...keep); layoutPagers(); };
 // Every page is a spread: a narrow left pane and a wider right pane (1 : 2). The right pane is a sheet that fades between pages.
 const spread = (left, right, cls = '') => h('div', { class: 'spread' + (cls ? ' ' + cls : '') }, h('aside', { class: 'lpane' }, ...[left].flat().filter(Boolean)), h('section', { class: 'rpane' }, ...[right].flat().filter(Boolean)));
 const pagedKey = (extra = '') => location.hash + '|' + extra + '|' + (S.mem.hideWatched ? 'hw' : '');
@@ -145,6 +146,31 @@ export function renderLibrary() {
 /* ---------- Channel ---------- */
 let chSort = 'new';
 
+// "Hide watched": watched videos slowly fade away and the ones below rise to fill the space; switching off reverses it.
+const rowsNow = () => [...document.querySelectorAll('#view .rpane .pgstage .row')];
+function rowFrames(r, shown) {
+  const cs = getComputedStyle(r), h = r.getBoundingClientRect().height, gap = parseFloat(getComputedStyle(r.parentElement).rowGap) || 0;
+  const full = { height: h + 'px', paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, marginBottom: '0px' };
+  const none = { height: '0px', paddingTop: '0px', paddingBottom: '0px', marginBottom: (-gap) + 'px' };
+  return shown
+    ? [{ ...none, opacity: 0 }, { ...full, opacity: 0, offset: 0.5 }, { ...full, opacity: 1 }]     // space opens, then the row fades in
+    : [{ ...full, opacity: 1 }, { ...full, opacity: 0, offset: 0.5 }, { ...none, opacity: 0 }];    // row fades out, then the space closes
+}
+async function toggleHideWatched(on) {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || matchMedia('(max-width:820px), (max-height:520px)').matches;
+  const before = new Set(rowsNow().map((r) => r.getAttribute('href')));
+  if (on && !reduce) {
+    const gone = rowsNow().filter((r) => r.classList.contains('done'));
+    await Promise.all(gone.map((r) => { r.style.overflow = 'hidden'; return r.animate(rowFrames(r, false), { duration: 1400, easing: 'ease-in-out', fill: 'forwards' }).finished.catch(() => {}); }));
+  }
+  S.mem.hideWatched = on; saveLocal(); hooks.rerender();
+  if (reduce) return;
+  for (const r of rowsNow().filter((x) => !before.has(x.getAttribute('href')))) {
+    if (on) r.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' });
+    else { r.style.overflow = 'hidden'; r.animate(rowFrames(r, true), { duration: 1400, easing: 'ease-in-out' }).finished.then(() => { r.style.overflow = ''; }).catch(() => {}); }
+  }
+}
+
 // The left pane of a channel page: the other channels in the same category, this one highlighted.
 function channelsPane(c) {
   const g = groupOf(c) || { name: '', channels: [c] };
@@ -161,8 +187,7 @@ function channelsPane(c) {
 function channelHead(c, tab) {
   const tabs = [['videos', 'Videos', '#/channel/' + c.id], ['playlists', 'Playlists', '#/channel/' + c.id + '/playlists']];
   return h('header', { class: 'rhead' },
-    h('div', { class: 'chtitle' }, c.avatar ? h('img', { class: 'avatar big', src: c.avatar, alt: '' }) : null,
-      h('div', {}, h('h1', { text: title(c.title) }), c.description ? h('p', { class: 'lede', text: brief(c.description, 120) }) : null)),
+    h('div', { class: 'chtitle' }, c.avatar ? h('img', { class: 'avatar big', src: c.avatar, alt: '' }) : null, h('h1', { text: title(c.title) })),
     h('div', { class: 'rbar' }, h('nav', { class: 'ctabs', 'aria-label': 'Channel sections' }, ...tabs.map(([k, label, href]) => h('a', { href, 'aria-current': tab === k ? 'page' : null }, label)))));
 }
 
@@ -174,8 +199,9 @@ export function renderChannel(id, tab = 'videos') {
   if (tab === 'playlists') return renderChannelPlaylists(c, head);
   const sorts = [['new', 'Newest'], ['old', 'Oldest'], ['top', 'Most watched']];
   const bar = h('div', { class: 'toolbar' },
-    h('div', { class: 'seg', role: 'group', 'aria-label': 'Sort videos' }, ...sorts.map(([k, l]) => h('button', { 'aria-pressed': String(chSort === k), onclick: () => { chSort = k; hooks.rerender(); } }, l))),
-    switchBtn(S.mem.hideWatched, (on) => { S.mem.hideWatched = on; saveLocal(); hooks.rerender(); }, 'Hide watched'));
+    h('div', { class: 'sortlinks', role: 'group', 'aria-label': 'Sort videos' }, ...sorts.map(([k, l]) => h('button', { type: 'button', 'aria-pressed': String(chSort === k), onclick: () => { chSort = k; hooks.rerender(); } }, l))),
+    h('button', { class: 'ltoggle', type: 'button', role: 'switch', 'aria-checked': String(!!S.mem.hideWatched), onclick: () => toggleHideWatched(!S.mem.hideWatched) },
+      h('span', { class: 'box', 'aria-hidden': 'true' }), h('span', { text: 'Hide watched' })));
   head.querySelector('.rbar').append(bar);
   const left = channelsPane(c);
 
@@ -183,7 +209,7 @@ export function renderChannel(id, tab = 'videos') {
   if (chSort === 'top') {
     if (!S.popular[id]) {
       const here = location.hash;
-      loadPopular(id).then(() => { if (location.hash === here) hooks.rerender(); });
+      loadPopular(id).then(() => { if (location.hash === here) hooks.loaded(); });
       return mount(spread(left, [head, note('Getting the list…')]));
     }
     list = S.popular[id].slice().sort((a, b) => b.views - a.views);
@@ -211,7 +237,7 @@ function playlistRow(c, p) {
 function renderChannelPlaylists(c, head) {
   const here = location.hash;
   if (!S.playlists[c.id]) {
-    loadPlaylists(c.id).then(() => { if (location.hash === here) hooks.rerender(); });
+    loadPlaylists(c.id).then(() => { if (location.hash === here) hooks.loaded(); });
     return mount(spread(channelsPane(c), [head, note('Getting the playlists…')]));
   }
   const pls = S.playlists[c.id];
@@ -226,7 +252,7 @@ export function renderPlaylist(chId, plId) {
   if (!c) return mount(h('div', { class: 'empty' }, h('h1', { text: 'That channel isn’t here.' }), h('a', { class: 'btn', href: '#/library' }, 'Back to the library')));
   const here = location.hash;
   if (!S.playlists[chId] || !S.plVideos[plId]) {
-    Promise.all([loadPlaylists(chId), loadPlaylistVideos(plId)]).then(() => { if (location.hash === here) hooks.rerender(); });
+    Promise.all([loadPlaylists(chId), loadPlaylistVideos(plId)]).then(() => { if (location.hash === here) hooks.loaded(); });
     return mount(spread(channelsPane(c), [note('Getting the playlist…')]));
   }
   const p = S.playlists[chId].find((x) => x.id === plId) || { id: plId, title: 'Playlist', count: null, kind: 'playlist' };

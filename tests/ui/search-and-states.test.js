@@ -60,13 +60,30 @@ const rgb = (s) => (s.match(/\d+(\.\d+)?/g) || []).slice(0, 3).map(Number);
   await ctx.close();
 
   ({ p, ctx } = await open(b, { path: `/#/channel/${BLUEY}`, wait: '.rhead', init: deviceInit({ watched: { [feed[0].id]: { done: true, t: 0, d: 60 }, [feed[1].id]: { done: false, t: 30, d: 100 } } }), settle: 1500 }));
-  const seg = await p.evaluate(() => { const a = document.querySelector('.seg button[aria-pressed=true]'), n = document.querySelector('.seg button[aria-pressed=false]'); return { a: getComputedStyle(a).backgroundColor, n: getComputedStyle(n).backgroundColor }; });
-  ok(seg.a !== seg.n && rgb(seg.a)[0] > rgb(seg.a)[2], `selected sort option is filled with the accent (${seg.a}), others are plain`);
+  const seg = await p.evaluate(() => { const a = document.querySelector('.sortlinks button[aria-pressed=true]'), n = document.querySelector('.sortlinks button[aria-pressed=false]'); return { a: getComputedStyle(a).color, n: getComputedStyle(n).color, aw: getComputedStyle(a).fontWeight, nw: getComputedStyle(n).fontWeight, bg: getComputedStyle(a).backgroundColor }; });
+  ok(seg.a !== seg.n && +seg.aw > +seg.nw && /rgba\(0, 0, 0, 0\)|transparent/.test(seg.bg), `selected sort option is darker and bolder, with no heavy box (${seg.a} bold ${seg.aw} vs ${seg.n})`);
   const tags = await p.evaluate(() => { const w = document.querySelector('.tag.watched'), s = document.querySelector('.tag.started'); return w && s ? { w: getComputedStyle(w).color, s: getComputedStyle(s).color, wt: w.textContent, st: s.textContent } : null; });
   ok(tags && tags.w !== tags.s && tags.wt.includes('✓'), `“Watched” (green, ✓) looks different from “Started” (accent): ${tags && tags.wt} / ${tags && tags.st}`);
-  const hw = p.locator('.toolbar .switch'); const hwBefore = await hw.getAttribute('aria-checked'); await hw.click(); await p.waitForTimeout(600);
-  ok(hwBefore === 'false' && (await p.locator('.toolbar .switch').getAttribute('aria-checked')) === 'true', '“Hide watched” is a switch and turns on');
+  const hw = p.locator('.toolbar .ltoggle'); const hwBefore = await hw.getAttribute('aria-checked'); await hw.click(); await p.waitForTimeout(600);
+  ok(hwBefore === 'false' && (await p.locator('.toolbar .ltoggle').getAttribute('aria-checked')) === 'true', '“Hide watched” is a switch and turns on');
   ok((await p.locator('.row.done').count()) === 0, 'and hides the watched video');
+  await ctx.close();
+
+  // hide watched, with real motion: the row fades away, the rows below rise, and switching off reverses it
+  ({ p, ctx } = await open(b, { path: `/#/channel/${BLUEY}`, wait: '.rpane .row', reduced: false, init: deviceInit({ watched: { [feed[0].id]: { done: true, t: 0, d: 60 } } }), settle: 5000 }));
+  const topIds = async () => p.locator('.rpane .pgstage .row').evaluateAll((rs) => rs.map((r) => r.getAttribute('href')));
+  const before = await topIds(); const y1 = await p.locator('.rpane .row').nth(1).evaluate((e) => e.getBoundingClientRect().top);
+  await p.click('.ltoggle'); await p.waitForTimeout(500);
+  const op = await p.locator('.row.done').first().evaluate((e) => +getComputedStyle(e).opacity); ok(op < 1 && op > 0, 'Hide watched: the watched video is slowly fading (' + op.toFixed(2) + ')');
+  await p.waitForTimeout(550);
+  const mid = await p.locator('.rpane .row').nth(1).evaluate((e) => e.getBoundingClientRect().top); ok(mid < y1, 'Hide watched: the videos below are rising to fill the space');
+  await p.waitForTimeout(1800);
+  ok((await p.locator('.row.done').count()) === 0 && (await topIds()).length >= 2, 'Hide watched: the watched video is gone and the list is full');
+  await p.click('.ltoggle'); await p.waitForTimeout(250);
+  const back = await p.locator('.row.done').first().evaluate((e) => e.getBoundingClientRect().height);
+  await p.waitForTimeout(2600);
+  const fullH = await p.locator('.row.done').first().evaluate((e) => e.getBoundingClientRect().height); ok(back < fullH * 0.7, `Show watched again: the space opens gradually (${back.toFixed(0)}px of ${fullH.toFixed(0)}px)`);
+  ok(JSON.stringify(await topIds()) === JSON.stringify(before), 'Show watched again: the list is back as it was');
   await ctx.close();
 
   // ---- thumbnails off

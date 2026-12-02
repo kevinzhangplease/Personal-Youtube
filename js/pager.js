@@ -1,5 +1,5 @@
 // Pages instead of scrolling. A "pager" takes a list of blocks (rows, cards, headings), measures how many fit
-// in the space it is given, and lays them out as pages that fade from one to the next.
+// in the space it is given, and lays them out as pages that fold up and unfold like an accordion.
 import { h } from './ui.js';
 
 const FLOW = '(max-width:820px), (max-height:520px)';          // phones and very short screens just scroll
@@ -78,12 +78,18 @@ export function paged(rawBlocks, opts = {}) {
     if (document.activeElement && document.activeElement.disabled) (forward ? prev : next).focus();
     if (reduced()) { stage.replaceChildren(to); return; }
     st.busy = true;
-    let done = false;
-    // slow fade: the old page fades out, then the new page fades in
-    const finish = () => { if (done) return; done = true; from.classList.remove('fade-out'); to.classList.remove('fade-in'); stage.replaceChildren(st.els[st.cur]); st.busy = false; };
-    stage.replaceChildren(from); from.classList.add('fade-out');
-    from.addEventListener('animationend', () => { if (done) return; stage.replaceChildren(to); to.classList.add('fade-in'); to.addEventListener('animationend', finish, { once: true }); }, { once: true });
-    setTimeout(finish, 1600);
+    // The old page folds up from the bottom (accordion), then the new page unfolds from the top
+    // with its items fading in one at a time.
+    clearTimeout(st.tClean); el.classList.remove('turn'); el.style.removeProperty('--d');
+    stage.replaceChildren(from); el.classList.add('leaving');
+    let step = 0;
+    const onEnd = (e) => {
+      if (e.target !== stage) return;
+      if (step === 0) { step = 1; el.classList.remove('leaving'); stage.replaceChildren(to); el.style.setProperty('--d', '250ms'); el.classList.add('turn'); }
+      else if (step === 1) { step = 2; stage.removeEventListener('animationend', onEnd); st.busy = false; }
+    };
+    stage.addEventListener('animationend', onEnd);
+    st.tClean = setTimeout(() => { stage.removeEventListener('animationend', onEnd); el.classList.remove('leaving', 'turn'); stage.replaceChildren(st.els[st.cur]); st.busy = false; }, 3200);
   }
 
   st.layout = layout; st.go = go;

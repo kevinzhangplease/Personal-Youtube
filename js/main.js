@@ -42,33 +42,42 @@ function render() {
 }
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DEPTH = { today: 0, library: 1, bookmarks: 1, search: 1, channel: 2, playlist: 3, video: 4 };
-let lastName = route().name, navToken = 0;
+let lastName = route().name, lastArg = route().arg, navToken = 0;
 
-// Changing page: the old right-hand sheet fades out slowly, then the new one fades in.
-// (A copy of the old sheet is laid over the new screen and faded; the real screen is already up to date.)
-function flipTransition(fn, { slide = false } = {}) {
-  const v = $('view'), old = v.querySelector('.rpane');
+// Changing page. A copy of the old sheet is laid over the new screen and folded up (accordion) while the new sheet
+// waits; then the new sheet's background unfolds from the top, its title fades in, its content unfolds and its items
+// fade in one at a time. When only the content changes (Videos <-> Playlists, library tabs) the sheet and title stay and
+// only the content below folds up and unfolds again.
+function sheetTransition(fn, { slide = false, contentOnly = false } = {}) {
+  const v = $('view'), old = v.querySelector('.rpane'), live = !reduced() && !flowMode();
   let ghost = null;
-  if (old && !reduced() && !flowMode()) {
-    const vr = v.getBoundingClientRect(), r = old.getBoundingClientRect();
-    ghost = old.cloneNode(true); ghost.classList.add('ghost'); ghost.setAttribute('aria-hidden', 'true');
+  const src = live && old ? (contentOnly ? old.querySelector(':scope > .paged') : old) : null;
+  if (src) {
+    const vr = v.getBoundingClientRect(), r = src.getBoundingClientRect();
+    ghost = src.cloneNode(true); ghost.classList.add(contentOnly ? 'ghost-content' : 'ghost'); ghost.setAttribute('aria-hidden', 'true');
     Object.assign(ghost.style, { position: 'absolute', left: (r.left - vr.left) + 'px', top: (r.top - vr.top) + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0' });
   }
   fn();
-  if (ghost) {
-    v.append(ghost);
-    ghost.addEventListener('animationend', () => ghost.remove(), { once: true }); setTimeout(() => ghost.remove(), 1200);
+  if (ghost) { v.append(ghost); ghost.addEventListener('animationend', () => ghost.remove(), { once: true }); setTimeout(() => ghost.remove(), 1400); }
+  const nr = v.querySelector('.rpane');
+  if (live && nr) {
+    const target = contentOnly && ghost ? nr.querySelector(':scope > .paged') : nr;
+    if (target) {
+      target.style.setProperty('--d', ghost ? (contentOnly ? '450ms' : '600ms') : '0ms');
+      target.classList.add('reveal'); if (target === nr) target.classList.add('enter');
+      setTimeout(() => { target.classList.remove('reveal', 'enter'); target.style.removeProperty('--d'); }, 4200);
+    }
   }
-  const nr = v.querySelector('.rpane'); if (ghost && nr) nr.classList.add('fade-in-late');
   const lp = v.querySelector('.lpane');
-  if (slide && lp && !reduced()) lp.classList.add('slide-in');
+  if (slide && lp && live) lp.classList.add('slide-in');
 }
 
 async function turnPage() {
-  const { name } = route(), same = name === lastName;
-  lastName = name; ++navToken;
+  const { name, arg } = route(), same = name === lastName;
+  const contentOnly = same && name === 'channel' && arg === lastArg;
+  lastName = name; lastArg = arg; ++navToken;
   if (reduced() || (same && name === 'search')) { render(); return; }
-  flipTransition(render, { slide: !same });
+  sheetTransition(render, { slide: !same, contentOnly });
 }
 
 const rerender = () => { const y = window.scrollY; render(); if (flowMode()) window.scrollTo(0, y); };
@@ -213,7 +222,13 @@ document.addEventListener('keydown', (e) => {
 /* ---------- start ---------- */
 loadLocal(); applyDeviceMode(); applyTheme(); setInterval(() => { applyTheme(); syncClosed(); applyVolumeCap(); }, 30000);
 initPlayerControls(); initParent(); initAppearance(applyTheme);
-setHooks({ rerender, play, flip: (fn) => flipTransition(fn) });
+// When a list arrives late (playlists, most-watched), the content unfolds as it appears.
+function loadedReveal() {
+  rerender();
+  const pg = $('view').querySelector('.rpane > .paged');
+  if (pg && !reduced() && !flowMode()) { pg.style.setProperty('--d', '0ms'); pg.classList.add('reveal'); setTimeout(() => { pg.classList.remove('reveal'); pg.style.removeProperty('--d'); }, 4000); }
+}
+setHooks({ rerender, play, flip: (fn) => sheetTransition(fn, { contentOnly: true }), loaded: loadedReveal });
 setParentHooks({ changed: rerender, locked: rerender, theme: applyTheme });
 setSettingsHooks({ deviceChanged: () => { applyDeviceMode(); render(); }, settingsChanged: () => { applyTheme(); applyVolumeCap(); syncClosed(); } });
 $('btnLock').addEventListener('click', () => askPin(openManage));
@@ -227,7 +242,7 @@ async function autoRefresh() {
   try { const j = await api('/api/refresh', { method: 'POST' }); if (j.updated) { S.cfg = await api('/api/config'); rerender(); } } catch {}
 }
 let lastLoad = Date.now();
-loadAll().then(() => { lastLoad = Date.now(); applyTheme(); applyVolumeCap(); render(); autoRefresh(); if (breakLeft() > 0) { $('endHeading').textContent = END_LINE; $('endcard').hidden = false; runBreak(); } });
+loadAll().then(() => { lastLoad = Date.now(); applyTheme(); applyVolumeCap(); sheetTransition(render); autoRefresh(); if (breakLeft() > 0) { $('endHeading').textContent = END_LINE; $('endcard').hidden = false; runBreak(); } });
 
 // Coming back to the page after a while: fetch the latest list (switchable per device).
 function refreshOnReturn() {

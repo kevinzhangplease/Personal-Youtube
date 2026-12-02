@@ -9,14 +9,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.route('https://www.youtube.com/iframe_api', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.__speed=20;window.__err=0;' + fake }));
   await p.goto('http://localhost:3111/'); await p.waitForSelector('.row'); await p.waitForTimeout(2500);
 
-  // --- turning a page: the right-hand sheet fades out, then the new one fades in
+  // --- turning a page: the right-hand sheet folds up like an accordion, then the new one unfolds from the top
   await p.click('#nav a[data-route=library]');
   await p.waitForTimeout(200);
-  ok(await p.evaluate(() => !!document.querySelector('#view .rpane.ghost')), 'old sheet is fading out right after the click');
-  ok(await p.evaluate(() => { const g = document.querySelector('#view .rpane.ghost'); return !!g && +getComputedStyle(g).opacity < 1 && +getComputedStyle(g).opacity > 0; }), 'the old sheet is part-way faded (slow fade, not a flip)');
+  ok(await p.evaluate(() => !!document.querySelector('#view .rpane.ghost')), 'old sheet is folding up right after the click');
+  ok(await p.evaluate(() => { const g = document.querySelector('#view .rpane.ghost'); return !!g && /inset/.test(getComputedStyle(g).clipPath) && getComputedStyle(g).clipPath !== 'inset(0px -40px -40px)' ; }), 'the old sheet is part-way folded (clip shrinking from the bottom up)');
+  ok(await p.evaluate(() => !!document.querySelector('#view .rpane.enter')), 'the new sheet is waiting to unfold from the top');
+  await p.waitForTimeout(900);
+  ok(await p.evaluate(() => { const r = document.querySelector('#view .rpane.enter'); return !!r && getComputedStyle(r.querySelector('.pgstage')).clipPath.includes('inset'); }), 'its content unfolds separately, after the sheet');
+  await p.waitForTimeout(2500);
+  ok(await p.evaluate(() => [...document.querySelectorAll('#view .rpane .pg > *')].every((e) => +getComputedStyle(e).opacity === 1)), 'every item has faded in at the end');
   await p.waitForTimeout(250); await p.screenshot({ path: S + '/m-turn.png' });
   await p.waitForSelector('.card'); await p.waitForTimeout(1500);
-  ok(await p.evaluate(() => !document.querySelector('#view .rpane.ghost')), 'faded sheet is gone afterwards');
+  ok(await p.evaluate(() => !document.querySelector('#view .rpane.ghost')), 'folded sheet is gone afterwards');
   await p.goBack(); await p.waitForSelector('.rpane .row:not(.crow)'); await p.waitForTimeout(1500);
 
   // --- title card, played in full

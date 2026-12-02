@@ -626,7 +626,7 @@ body{display:flex;flex-direction:column;min-height:0}
 #top{flex:0 0 auto;padding:var(--s2) var(--edge)}
 #view.book{flex:1 1 auto;min-height:0;padding:var(--s2) var(--edge) var(--s3);position:relative;perspective:2400px;overflow:hidden;transition:none;display:flex;flex-direction:column}
 .spread{flex:1 1 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);grid-template-rows:minmax(0,1fr);gap:var(--s5);min-height:0}
-.lpane{min-width:0;min-height:0;display:flex;flex-direction:column;gap:var(--s3);overflow:hidden;padding-top:var(--s2)}
+.lpane{min-width:0;min-height:0;display:flex;flex-direction:column;gap:var(--s3);overflow:visible;padding-top:var(--s2)}
 .lpane .hello h1{font-size:var(--step-4)}
 .lpane h1.cat{font-size:var(--step-3)}
 .lpane .back{margin:0}
@@ -635,8 +635,9 @@ body{display:flex;flex-direction:column;min-height:0}
 .lpane .status{margin:0}
 
 /* the sheet */
-.rpane{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--lift);padding:var(--s4) var(--s3) var(--s1);transform-origin:top center}
-.rpane::before{content:"";position:absolute;left:var(--s3);right:var(--s3);top:var(--s1);height:.55rem;background:radial-gradient(circle at 50% 50%,var(--line) 0 .2rem,transparent .22rem) 0 0/1.1rem 100% repeat-x;opacity:.9;pointer-events:none}
+.rpane{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;isolation:isolate;padding:var(--s3)}
+/* the sheet itself is a layer behind the content, so it can unfold on its own */
+.rpane::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--lift);pointer-events:none}
 .rpane>:not(.paged){flex:0 0 auto}
 .rpane>.note,.rpane>.empty{margin-top:var(--s3)}
 .rhead{margin:0 0 var(--s2)}
@@ -652,10 +653,10 @@ body{display:flex;flex-direction:column;min-height:0}
 /* pages */
 .paged{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
 .pgstage{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;perspective:2200px}
-.pg{position:absolute;inset:0;overflow:hidden;display:flex;flex-direction:column;gap:var(--s1);background:var(--surface);transform-origin:top center;backface-visibility:hidden}
+.pg{position:absolute;inset:0;overflow:hidden;display:flex;flex-direction:column;gap:var(--s1)}
 .pg.probe{inset:auto;left:0;right:0;top:0;visibility:hidden;pointer-events:none;overflow:visible}
 .pg.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:min-content;align-content:start;gap:var(--s2)}
-.pg.chlist{gap:var(--s0)}
+.pg.chlist{gap:var(--s1)}
 .pg.prose{gap:var(--s2)}
 .pg>.end{margin:var(--s2) 0 0;text-align:left;padding:0 var(--inset)}
 .pg>.note{padding:0 var(--inset)}
@@ -667,12 +668,11 @@ body{display:flex;flex-direction:column;min-height:0}
 .lpane .pager{font-size:.85rem}
 
 /* the sheet being replaced, and the left pane sliding in */
-.rpane.ghost{z-index:5;pointer-events:none}
 .lpane.slide-in{animation:slideIn 650ms cubic-bezier(.2,.7,.2,1) both}
 @keyframes slideIn{from{transform:translateX(38%);opacity:0}to{transform:none;opacity:1}}
 
 /* category tabs (library, left pane) */
-.vtabs{display:flex;flex-direction:column;gap:var(--s1);min-height:0;overflow:hidden}
+.vtabs{display:flex;flex-direction:column;gap:var(--s2);min-height:0;overflow:visible}
 .vtab{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);text-align:left;border:1px solid transparent;background:none;color:var(--muted);padding:var(--s2) var(--inset);border-radius:var(--radius);font-size:1.1rem;font-family:var(--serif)}
 .vtab:hover{background:var(--surface);color:var(--ink)}
 .vtab[aria-selected=true]{background:var(--surface);color:var(--ink);border-color:var(--line);box-shadow:inset 3px 0 0 var(--accent),var(--lift)}
@@ -708,7 +708,6 @@ html[data-nothumbs] .lpane .vstill{display:none}
   .spread{display:block;height:auto}
   .lpane{overflow:visible;margin-bottom:var(--s3);padding-top:0}
   .rpane{display:block;padding:var(--s3) var(--s2)}
-  .rpane::before{display:none}
   .paged,.pgstage{display:block;overflow:visible}
   .pg{position:static;overflow:visible}
   .pg.cards{grid-template-columns:1fr}
@@ -736,10 +735,43 @@ html[data-nothumbs] .lpane .vstill{display:none}
 @media (max-width:820px),(max-height:520px){:root{font-size:clamp(16px,2.4vw,19px)}}
 .lpane .pg{background:transparent}
 
-/* slow fades instead of flips: out, then in */
-.fade-out{animation:fadeOut 550ms ease-in forwards}
-.fade-in{animation:fadeIn 650ms ease-out both}
-.rpane.ghost{animation:fadeOut 600ms ease-in forwards}
-.rpane.fade-in-late{animation:fadeIn 650ms ease-out 500ms both}
-@keyframes fadeOut{from{opacity:1}to{opacity:0}}
+/* ---------- accordion + one-at-a-time reveals ---------- */
+.lpane .pgstage,.lpane .pg{overflow:visible}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes collapseUp{from{clip-path:inset(0 -40px -40px -40px)}to{clip-path:inset(0 -40px 100% -40px)}}
+@keyframes expandDown{from{clip-path:inset(0 -40px 100% -40px)}to{clip-path:inset(0 -40px -40px -40px)}}
+/* leaving: everything folds up toward the top */
+.rpane.ghost{z-index:5;pointer-events:none;animation:collapseUp 650ms ease-in forwards}
+.ghost-content{z-index:5;pointer-events:none;animation:collapseUp 450ms ease-in forwards}
+.paged.leaving .pgstage{animation:collapseUp 450ms ease-in forwards}
+/* arriving: the sheet unfolds, the title fades in, the content unfolds, then items fade in one by one */
+.rpane.enter::before{animation:expandDown 600ms ease-out var(--d,0ms) both}
+.rpane.enter .rhead{animation:fadeIn 600ms ease-out calc(var(--d,0ms) + 450ms) both}
+.reveal .pgstage,.turn .pgstage{animation:expandDown 600ms ease-out calc(var(--d,0ms) + 100ms) both}
+.reveal .pager{animation:fadeIn 500ms ease-out calc(var(--d,0ms) + 500ms) both}
+.reveal .pg>*,.turn .pg>*{animation:fadeIn 520ms ease-out both;animation-delay:calc(var(--d,0ms) + 500ms + var(--i,8) * 160ms)}
+.rpane .pg>:nth-child(1){--i:0}.rpane .pg>:nth-child(2){--i:1}.rpane .pg>:nth-child(3){--i:2}.rpane .pg>:nth-child(4){--i:3}
+.rpane .pg>:nth-child(5){--i:4}.rpane .pg>:nth-child(6){--i:5}.rpane .pg>:nth-child(7){--i:6}.rpane .pg>:nth-child(8){--i:7}
+
+/* header content lines up with the text inside the rows below (same inset from the sheet's edge) */
+.rhead{padding:0 var(--inset);margin-bottom:var(--s2)}
+.rhead .chtitle{display:flex;align-items:center;gap:var(--s2);margin:0}
+.rhead .chtitle h1{margin:0;line-height:1.1}
+.rbar{margin-left:calc(var(--inset) * -1);margin-right:calc(var(--inset) * -1);padding:0 var(--inset)}
+.pager{padding-left:var(--inset);padding-right:var(--inset)}
+.pg.prose>*{padding:0 var(--inset)}
+
+/* lighter controls for sorting and hiding watched videos */
+.sortlinks{display:flex;align-items:center}
+.sortlinks button{border:0;background:none;box-shadow:none;color:var(--muted);font-size:.95rem;padding:var(--s0) var(--s1);border-radius:var(--radius)}
+.sortlinks button+button::before{content:"·";margin-right:var(--s1);margin-left:calc(var(--s1) * -1 - .1rem);color:var(--line)}
+.sortlinks button:hover{color:var(--ink)}
+.sortlinks button[aria-pressed=true]{color:var(--ink);font-weight:600;background:none;box-shadow:none}
+.rbar .toolbar{gap:var(--s2);flex-wrap:nowrap;padding-bottom:var(--s0)}
+.ltoggle{display:inline-flex;align-items:center;gap:.5rem;border:0;background:none;box-shadow:none;color:var(--muted);font-size:.95rem;padding:var(--s0) 0}
+.ltoggle .box{position:relative;flex:none;width:1.05rem;height:1.05rem;border:1.5px solid var(--muted);border-radius:calc(var(--radius) / 2);transition:background-color var(--t),border-color var(--t)}
+.ltoggle .box::after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;font-size:.72rem;line-height:1;font-weight:700;color:var(--accent-ink);opacity:0;transition:opacity var(--t)}
+.ltoggle:hover{color:var(--ink)}
+.ltoggle[aria-checked=true]{color:var(--ink)}
+.ltoggle[aria-checked=true] .box{background:var(--accent);border-color:var(--accent)}
+.ltoggle[aria-checked=true] .box::after{opacity:1}
