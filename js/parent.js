@@ -137,9 +137,10 @@ export function initParent() {
   });
   ['mousemove', 'keydown', 'click', 'touchstart'].forEach((ev) => document.addEventListener(ev, () => { if (S.pin) armIdle(); }, { passive: true }));
 
-  $('addForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const q = $('addQ').value.trim(), out = $('addResult'); if (!q) return;
+  // Looks up what was typed (a link, @handle, channel id) and shows the result with its Add button.
+  const lookup = async (q) => {
+    const out = $('addResult'); if (!q) return;
+    closeSuggest();
     const cfg = S.cfg;
     out.replaceChildren(h('p', { class: 'muted' }, 'Looking up…'));
     try {
@@ -172,6 +173,47 @@ export function initParent() {
             out.replaceChildren(h('p', {}, '✓ Added ' + title(r.title) + '.')); $('addQ').value = ''; renderManage();
           } }, 'Add channel'))));
     } catch (ex) { out.replaceChildren(h('p', { class: 'err', text: ex.message })); }
+  };
+
+  // As you type a name, channels that match are suggested (YouTube's own search, which forgives misspellings).
+  let sugTimer = 0, sugSeq = 0, sugItems = [], sugAt = -1;
+  const sug = $('addSuggest');
+  const closeSuggest = () => { clearTimeout(sugTimer); ++sugSeq; sug.hidden = true; sug.replaceChildren(); sugItems = []; sugAt = -1; $('addQ').setAttribute('aria-expanded', 'false'); };
+  const pick = (c) => { $('addQ').value = c.channelId; lookup(c.channelId); };
+  const mark = (i) => { sugAt = i; [...sug.children].forEach((el, k) => el.setAttribute('aria-selected', k === i ? 'true' : 'false')); };
+  function drawSuggest(list) {
+    sugItems = list; sugAt = -1;
+    const already = new Set(S.cfg.channels.map((c) => c.id));
+    sug.replaceChildren(...list.map((c) => h('button', { type: 'button', class: 'sugitem', role: 'option', 'aria-selected': 'false', onclick: () => pick(c) },
+      c.avatar ? h('img', { src: c.avatar, alt: '' }) : h('span', { class: 'sq' }),
+      h('span', { class: 'sugtext' }, h('strong', { text: c.title }), h('small', { text: [c.handle, c.subscribers && c.subscribers + ' subscribers', already.has(c.channelId) && 'already added'].filter(Boolean).join(' · ') }), c.description ? h('small', { class: 'sugdesc', text: c.description }) : null))));
+    sug.hidden = !list.length; $('addQ').setAttribute('aria-expanded', list.length ? 'true' : 'false');
+  }
+  $('addQ').addEventListener('input', () => {
+    const q = $('addQ').value.trim(); clearTimeout(sugTimer);
+    if (q.length < 2 || /^@|^https?:|youtu|^UC[\w-]{22}$|\//i.test(q)) { closeSuggest(); return; }      // links and handles are looked up directly
+    const seq = ++sugSeq;
+    sugTimer = setTimeout(async () => {
+      try { const j = await api('/api/suggest?q=' + encodeURIComponent(q)); if (seq === sugSeq) drawSuggest(j.results || []); } catch { if (seq === sugSeq) closeSuggest(); }
+    }, 350);
+  });
+  $('addQ').addEventListener('keydown', (e) => {
+    if (sug.hidden) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mark((sugAt + (e.key === 'ArrowDown' ? 1 : -1) + sugItems.length) % sugItems.length); }
+    else if (e.key === 'Enter' && sugAt >= 0) { e.preventDefault(); pick(sugItems[sugAt]); }
+    else if (e.key === 'Escape') { e.stopPropagation(); closeSuggest(); }
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('#addForm, #addSuggest')) closeSuggest(); });
+
+  $('addForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const q = $('addQ').value.trim();
+    // a plain name (not a link): look at the best suggestion rather than failing
+    if (q && !/^@|^https?:|youtu|^UC[\w-]{22}$|\//i.test(q)) {
+      if (sugItems.length) return void pick(sugItems[0]);
+      try { const j = await api('/api/suggest?q=' + encodeURIComponent(q)); if (j.results && j.results.length) return void pick(j.results[0]); } catch {}
+    }
+    lookup(q);
   });
   $('refreshInfo').addEventListener('click', async () => {
     setSaved('Refreshing…');

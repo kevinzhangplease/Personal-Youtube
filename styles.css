@@ -780,3 +780,12 @@ html[data-nothumbs] .lpane .vstill{display:none}
 /* video page: title and description use the whole width of the sheet */
 .rpane .rhead h1{text-wrap:wrap;max-width:none}
 .rpane .dpara,.rpane .pg.prose>*{max-width:none}
+
+/* channel suggestions while typing in the parent area */
+#addSuggest{margin-top:var(--s1);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--lift);overflow:hidden}
+.sugitem{display:flex;align-items:center;gap:var(--s2);width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:var(--s2) var(--s3);color:var(--ink);font:inherit;cursor:pointer}
+.sugitem:last-child{border-bottom:0}
+.sugitem:hover,.sugitem[aria-selected=true]{background:var(--bg)}
+.sugitem img,.sugitem .sq{flex:none;width:2.6rem;height:2.6rem;border-radius:50%;object-fit:cover;background:var(--line)}
+.sugtext{display:flex;flex-direction:column;min-width:0}
+.sugtext small{color:var(--muted);font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
