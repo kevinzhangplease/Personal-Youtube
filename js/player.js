@@ -6,7 +6,7 @@ import { speak, supported as speechSupported, buildScript, briefDesc } from './n
 let yt = null, ytReady = null, cur = null, onClose = () => {};
 let ticker = 0, lastSave = 0, uiTimer = 0, warned = false, state = -1, stall = 0, applied = false;
 let played = 0, counted = false, actEntry = null, quietNoted = false;
-let listening = false, headsNoted = false, warnRun = 0, warning = false, warnNarr = null;
+let listening = false, headsDone = new Set(), warnRun = 0, warning = false, warnNarr = null;
 let introRun = 0, introActive = false, ready = false, started = false, closing = false, resumeAt = 0, narr = null, userMuted = false;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const RATES = [0.75, 1, 1.25, 1.5];
@@ -35,7 +35,7 @@ export const isOpen = () => !$('player').hidden;
 // opts.listen: sound only; the picture stays a still, so the child imagines it (story channels).
 export async function openPlayer(v, closeCb, opts = {}) {
   if (overLimit()) return closeCb('limit');
-  listening = !!opts.listen; headsNoted = false; stopWarn();
+  listening = !!opts.listen; headsDone = new Set(); stopWarn();
   cur = v; onClose = closeCb; warned = false; state = UNSTARTED; applied = false; ready = false; started = false; closing = false;
   played = 0; counted = false; actEntry = null; quietNoted = false;
   closeOpts(); syncOptsUI();
@@ -212,14 +212,21 @@ function tick() {
 
 /* ---------- "N minutes left in the video": the screen goes black, a voice says it, then the show carries on ---------- */
 function maybeWarn(t, d) {
-  const hu = settings().headsUp, secs = hu.minutes * 60;
-  if (!hu.on || headsNoted || warning || introActive || !d || d < secs + 30) return;   // not for very short videos
-  if (d - t <= secs && d - t > 8) { headsNoted = true; announceLeft(hu.minutes); }
+  const hu = settings().headsUp;
+  if (!hu.on || warning || introActive || !d) return;
+  // up to two warnings (e.g. 3 minutes left and 1 minute left); each is said once per video
+  const list = [hu.minutes, hu.second].filter((m) => m > 0).sort((a, b) => b - a);
+  const left = d - t;
+  const due = list.filter((m) => !headsDone.has(m) && d >= m * 60 + 30 && left <= m * 60 && left > 8);
+  if (!due.length) return;
+  const m = Math.min(...due);                                  // if both are due at once (jumped ahead), say only the nearest
+  for (const x of list) if (x >= m) headsDone.add(x);
+  announceLeft(m);
 }
 async function announceLeft(mins) {
   const run = ++warnRun, el = $('warn');
   warning = true;
-  const text = mins === 1 ? 'One minute left.' : mins + ' minutes left.';
+  const text = 'Hi, just a friendly reminder, this video has ' + (mins === 1 ? 'one minute' : mins + ' minutes') + ' left.';
   $('warnText').textContent = text; el.hidden = false; void el.offsetWidth; el.classList.add('on');
   try { yt.pauseVideo(); } catch {}
   const n = S.mem.narration || {}, t0 = Date.now();

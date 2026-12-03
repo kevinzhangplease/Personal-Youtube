@@ -49,10 +49,16 @@ function cleanSettings(s) {
     books: { on: B(g('books').on, true) },
     prompts: { on: B(g('prompts').on, true), custom: lines(g('prompts').custom) },
     activities: { on: B(g('activities').on, true), custom: lines(g('activities').custom) },
-    headsUp: { on: B(g('headsUp').on, true), minutes: N(g('headsUp').minutes, 2, 1, 3) },
+    headsUp: warnings(g('headsUp')),
     lastShow: { on: B(g('lastShow').on, true) },
     themeDays: { on: B(g('themeDays').on, true), days: weekdays(g('themeDays').days) },
   };
+}
+// "Minutes left" warnings: a first (1-5 minutes) and an optional second (0 = none), always nearer the end than the first
+function warnings(h) {
+  const minutes = N(h.minutes, 3, 1, 5);
+  let second = N(h.second, 1, 0, 4); if (second >= minutes) second = 0;
+  return { on: B(h.on, true), minutes, second };
 }
 // categoryId -> a few short lines the parent wrote
 function lines(o) {

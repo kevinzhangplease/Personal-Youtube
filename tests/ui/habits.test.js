@@ -10,7 +10,7 @@ const { ok, done, get, put, reset, withSettings, open, deviceInit, openParent, h
   await put((c) => { c.settings = {}; });
   const st = (await get()).settings;
   ok(st.shows.on && st.shows.perDay === 3 && st.breaks.on && st.breaks.minutes === 2 && st.quiet.on && st.wind.on && st.wind.hideThumbs && st.marathon.on && st.marathon.maxMinutes === 30, 'new library: Calm setup is on');
-  ok(st.books.on && st.prompts.on && st.activities.on && st.headsUp.on && st.headsUp.minutes === 2 && st.lastShow.on && st.themeDays.on, 'new library: the habit features are on');
+  ok(st.books.on && st.prompts.on && st.activities.on && st.headsUp.on && st.headsUp.minutes === 3 && st.headsUp.second === 1 && st.lastShow.on && st.themeDays.on, 'new library: the habit features are on');
 
   // ---- 2. the Calm setup button turns it all on from a library that had it off
   await reset();
@@ -78,31 +78,39 @@ const { ok, done, get, put, reset, withSettings, open, deviceInit, openParent, h
   await put((c) => { c.categories = orig.categories; c.channels = orig.channels; c.dailyMinutes = 0; });
   await reset();
 
-  // ---- 6b. near the end of a video: black screen, "2 minutes left", then the show carries on
-  await withSettings({ headsUp: { on: true, minutes: 2 } });
+  // ---- 6b. near the end of a video: black screen and a spoken reminder, up to twice
+  await withSettings({ headsUp: { on: true, minutes: 3, second: 1 } });
   ({ p, ctx } = await open(b, { clock: true, speed: 20, dur: 400 }));
   await p.locator('.row').first().click(); await p.waitForSelector('.spread.video'); await p.click('.spread.video .btn'); await p.waitForTimeout(800);
-  let shown = false;
-  for (let i = 0; i < 40 && !shown; i++) { await p.clock.runFor(2000); await p.waitForTimeout(80); shown = await p.locator('#warn.on').count() === 1; }
-  ok(shown && (await p.textContent('#warnText')) === '2 minutes left.', 'two minutes from the end: a black screen that says “2 minutes left.”');
+  const waitWarn = async () => { for (let i = 0; i < 60; i++) { await p.clock.runFor(2000); await p.waitForTimeout(60); if (await p.locator('#warn.on').count() === 1) return true; } return false; };
+  const waitGone = async () => { for (let i = 0; i < 40; i++) { await p.clock.runFor(1000); await p.waitForTimeout(60); if (await p.locator('#warn').isHidden()) return true; } return false; };
+  ok(await waitWarn() && (await p.textContent('#warnText')) === 'Hi, just a friendly reminder, this video has 3 minutes left.', 'first reminder: “Hi, just a friendly reminder, this video has 3 minutes left.”');
   ok(await p.evaluate(() => window.__fake.st !== 1), 'the video is paused while the screen is black');
-  let gone = false;
-  for (let i = 0; i < 30 && !gone; i++) { await p.clock.runFor(1000); await p.waitForTimeout(80); gone = await p.locator('#warn').isHidden(); }
-  ok(gone && await p.evaluate(() => window.__fake.st === 1), 'then it fades back and the video carries on');
-  const t1 = await p.evaluate(() => window.__fake.t); await p.clock.runFor(8000); await p.waitForTimeout(100);
-  ok(await p.evaluate((t) => window.__fake.t > t, t1) && await p.locator('#warn').isHidden(), 'and it only says it once');
+  ok(await waitGone() && await p.evaluate(() => window.__fake.st === 1), 'then it fades back and the video carries on');
+  ok(await waitWarn() && (await p.textContent('#warnText')) === 'Hi, just a friendly reminder, this video has one minute left.', 'second reminder: “…this video has one minute left.”');
+  await waitGone();
+  const t1 = await p.evaluate(() => window.__fake.t); await p.clock.runFor(6000); await p.waitForTimeout(100);
+  ok(await p.evaluate((t) => window.__fake.t > t, t1) && await p.locator('#warn').isHidden(), 'each reminder is said only once');
   await ctx.close(); await reset();
-  await withSettings({ headsUp: { on: true, minutes: 1 } });
+  await withSettings({ headsUp: { on: true, minutes: 2, second: 0 } });
   ({ p, ctx } = await open(b, { clock: true, speed: 20, dur: 400 }));
   await p.locator('.row').first().click(); await p.waitForSelector('.spread.video'); await p.click('.spread.video .btn'); await p.waitForTimeout(800);
-  shown = false; for (let i = 0; i < 40 && !shown; i++) { await p.clock.runFor(2000); await p.waitForTimeout(80); shown = await p.locator('#warn.on').count() === 1; }
-  ok(shown && (await p.textContent('#warnText')) === 'One minute left.', 'set to 1 minute: “One minute left.”');
+  ok(await waitWarn() && (await p.textContent('#warnText')).includes('2 minutes left'), 'one reminder only (second set to None): 2 minutes left');
+  await waitGone();
+  let again = false; for (let i = 0; i < 12 && !again; i++) { await p.clock.runFor(3000); await p.waitForTimeout(40); again = await p.locator('#warn.on').count() === 1; }
+  ok(!again, 'with the second set to None there is no second reminder');
   await ctx.close(); await reset();
   await withSettings({ headsUp: { on: false } });
   ({ p, ctx } = await open(b, { clock: true, speed: 20, dur: 400 }));
   await p.locator('.row').first().click(); await p.waitForSelector('.spread.video'); await p.click('.spread.video .btn'); await p.waitForTimeout(800);
-  for (let i = 0; i < 20; i++) { await p.clock.runFor(3000); await p.waitForTimeout(40); if (await p.locator('#warn.on').count()) break; }
-  ok(await p.locator('#warn.on').count() === 0, 'switched off: no warning');
+  for (let i = 0; i < 40; i++) { await p.clock.runFor(3000); await p.waitForTimeout(40); if (await p.locator('#warn.on').count()) break; }
+  ok(await p.locator('#warn.on').count() === 0, 'switched off: no reminders');
+  await ctx.close(); await reset();
+  // the settings: a second reminder can only be nearer the end than the first
+  await reset(); await withSettings({ headsUp: { on: true, minutes: 3, second: 1 } }); ({ p, ctx } = await open(b));
+  await openParent(p); await p.click('.ptabs button[data-pane=settings]'); await p.waitForTimeout(400);
+  const second = p.locator('.srow:has(.slabel > div:first-child:has-text("Second reminder")) select');
+  ok(await second.locator('option').allTextContents().then((t) => t.join('|') === 'None|2 minutes left|1 minute left'), 'Settings: the second reminder offers only times nearer the end than the first');
   await ctx.close(); await reset();
 
   // ---- 7. evening wind-down shows words only

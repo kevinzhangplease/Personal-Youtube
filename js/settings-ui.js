@@ -48,8 +48,11 @@ export function renderSettingsExtra() {
       ...(st.prompts.on ? [editor('prompts', STARTER_PROMPTS, 'questions')] : []),
       row('Ideas for the break', onOff(st.activities.on, (v) => commit((x) => { x.activities.on = v; }, true)), 'An off-screen idea during the break, matched to the kind of show (act it out, dance it, try it).'),
       ...(st.activities.on ? [editor('activities', STARTER_ACTIVITIES, 'ideas')] : []),
-      row('“Minutes left” warning', h('span', { class: 'sctl-in' }, onOff(st.headsUp.on, (v) => commit((x) => { x.headsUp.on = v; }, true)), st.headsUp.on ? sel(String(st.headsUp.minutes), [['3', '3 minutes left'], ['2', '2 minutes left'], ['1', '1 minute left']], (v) => commit((x) => { x.headsUp.minutes = +v; })) : null),
-        'Near the end of a video the screen goes black, a voice says how long is left, then the show carries on.'),
+      row('“Minutes left” reminders', onOff(st.headsUp.on, (v) => commit((x) => { x.headsUp.on = v; }, true)),
+        'Near the end of a video the screen goes black and a voice says “Hi, just a friendly reminder, this video has 3 minutes left.” Then the show carries on. Up to two reminders.'),
+      ...(st.headsUp.on ? [
+        row('First reminder', sel(String(st.headsUp.minutes), [5, 4, 3, 2, 1].map((n) => [String(n), n + (n === 1 ? ' minute left' : ' minutes left')]), (v) => commit((x) => { x.headsUp.minutes = +v; if (x.headsUp.second >= +v) x.headsUp.second = 0; }, true))),
+        row('Second reminder', sel(String(st.headsUp.second), [['0', 'None'], ...[4, 3, 2, 1].filter((n) => n < st.headsUp.minutes).map((n) => [String(n), n + (n === 1 ? ' minute left' : ' minutes left')])], (v) => commit((x) => { x.headsUp.second = +v; })))] : []),
       row('Last-show goodbye', onOff(st.lastShow.on, (v) => commit((x) => { x.lastShow.on = v; }, true)), 'Before the last show: “This is your last show today”. Afterwards the library closes like a book instead of going back to the shelf.'),
       row('Theme days', onOff(st.themeDays.on, (v) => commit((x) => { x.themeDays.on = v; }, true)), 'Each day a different category leads on Today. Automatic rotates through your categories; or choose a category for a day.'),
       ...(st.themeDays.on && cats.length ? [h('div', { class: 'themedays' }, ...[1, 2, 3, 4, 5, 6, 0].map((d) => h('label', {}, h('span', { text: dayName(d) }),
