@@ -7,13 +7,15 @@ import { paged, layoutPagers } from './pager.js';
 const hooks = { rerender: () => {}, play: () => {}, flip: (fn) => fn(), loaded: () => {} };
 export const setHooks = (o) => Object.assign(hooks, o);
 
-let keptLeft = null;
+let keptLeft = null, keptTitle = null;
 // Same channel, other tab: screens drawn until the next navigation reuse this very left pane (no redraw, no animation).
-export const keepLeftPane = (el) => { keptLeft = el; };
+export const keepLeftPane = (el) => { keptLeft = el; keptTitle = el ? $('view').querySelector('.rhead .chtitle') : null; };
 const mount = (...nodes) => {
   const v = $('view'); v.replaceChildren(...nodes.flat().filter(Boolean));
   const nl = v.querySelector('.lpane');
   if (keptLeft && nl && nl !== keptLeft) nl.replaceWith(keptLeft);
+  const nt = v.querySelector('.rhead .chtitle');
+  if (keptTitle && nt && nt !== keptTitle) nt.replaceWith(keptTitle);
   layoutPagers();
 };
 // Every page is a spread: a narrow left pane and a wider right pane (1 : 2). The right pane is a sheet that fades between pages.
