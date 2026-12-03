@@ -1,8 +1,9 @@
 // The screens: Today, Library, Channel, Video, Bookmarks.
 import { $, h, ago, fmtLen, greeting, longDate, thumbImg, title, blurb, brief, explain, switchBtn } from './ui.js';
-import { S, channelById, categoryName, lengthOf, isDone, findVideo, loadPopular, loadPlaylists, loadPlaylistVideos, minutesLeft, saveLocal, save, allowed, settings, showsUsed, showsAllowed, quietStartsSoon } from './store.js';
+import { S, channelById, categoryName, lengthOf, isDone, findVideo, loadPopular, loadPlaylists, loadPlaylistVideos, minutesLeft, saveLocal, save, allowed, settings, showsUsed, showsAllowed, quietStartsSoon, limitSecs } from './store.js';
 import { norm, fuzzyScore } from './fuzzy.js';
 import { dots, fmtClock, minutesToQuiet, parseHM } from './rules.js';
+import { themeFor, timeShare } from './habits.js';
 import { paged, layoutPagers } from './pager.js';
 
 const hooks = { rerender: () => {}, play: () => {}, flip: (fn) => fn(), loaded: () => {} };
@@ -66,9 +67,38 @@ function todaysShelf() {
     if (next) fresh.push(next);
   }
   fresh.sort(byNewest);
+  const theme = todaysTheme();
+  if (theme) fresh.sort((a, b) => (b.ch.categoryId === theme.id) - (a.ch.categoryId === theme.id));   // today's theme leads (still newest first within it)
   const picks = settings().picks.on ? S.cfg.picks.map((p) => ({ id: p.videoId, title: p.title, description: p.description, published: p.published, chTitle: p.channelTitle, ch: null })).filter((x) => allowed(x, { curated: true })).slice(0, 3) : [];
   const pickIds = new Set(picks.map((x) => x.id));
   return { picks, cont: cont.filter((x) => !pickIds.has(x.id)), fresh: fresh.filter((x) => !pickIds.has(x.id)).slice(0, 6) };
+}
+
+// Theme days: one category leads on Today (only when there is more than one category to choose from).
+function todaysTheme() {
+  const st = settings();
+  if (!st.themeDays.on || S.cfg.categories.length < 2) return null;
+  const t = themeFor(new Date(), S.cfg.categories, st.themeDays.days);
+  return t && S.cfg.channels.some((c) => c.categoryId === t.id) ? t : null;
+}
+
+// How much time is left, as a shrinking circle (young kids read it better than numbers). Null when no limit is near.
+function minsToQuietNow() {
+  const st = settings(); if (!st.quiet.on) return Infinity;
+  const d = new Date(); return minutesToQuiet(d.getHours() * 60 + d.getMinutes(), st.quiet.ranges);
+}
+function timePie() {
+  const lim = limitSecs(), share = timeShare({ limitMins: isFinite(lim) ? lim / 60 : 0, usedSecs: S.mem.usage.secs, minsToQuiet: minsToQuietNow() });
+  if (share == null) return null;
+  return h('div', { class: 'pie', role: 'img', 'aria-label': 'Time left today', style: '--p:' + Math.round(share * 100) });
+}
+// "Two minutes until the library rests" on the pages between shows.
+function headsUpLine() {
+  const st = settings(); if (!st.headsUp.on) return null;
+  const left = minutesLeft(), q = minsToQuietNow();
+  const n = Math.min(left == null ? Infinity : left, q);
+  if (!(n > 0 && n <= st.headsUp.minutes)) return null;
+  return h('p', { class: 'status headsup', text: (n <= 1 ? 'About one minute' : 'About ' + n + ' minutes') + ' until the library rests.' });
 }
 
 // Gentle status lines for the top of Today: minutes, shows (as dots) and when the library next rests.
@@ -97,7 +127,9 @@ export function renderToday() {
     h('header', { class: 'hello' },
       h('h1', { text: greeting() }),
       h('p', { class: 'date', text: longDate() }),
-      ...statusLines().map((t) => h('p', { class: 'status', text: t }))),
+      todaysTheme() ? h('p', { class: 'themeday', text: 'Today is ' + todaysTheme().name.toLowerCase() + ' day.' }) : null,
+      h('div', { class: 'timeleft' }, timePie(), h('div', {}, ...statusLines().map((t) => h('p', { class: 'status', text: t })))),
+      headsUpLine()),
     paged(blocks, { key: pagedKey('today'), label: 'Today’s shelf' })));
 }
 
@@ -289,7 +321,20 @@ export function renderVideo(id, plId = '') {
   const rest = [fmtLen(len), v.published && ago(v.published)].filter(Boolean).join(' · ');
   const tooLong = left != null && len && len / 60 > left;
   const isFav = S.cfg.favourites.some((f) => f.videoId === id);
-  const act = [h('button', { class: 'btn', onclick: () => hooks.play(v, plId) }, w && !w.done && w.t > 10 ? 'Continue' : w && w.done ? 'Watch again' : 'Play')];
+  const st0 = settings(), ch = v.ch || channelById(v.channelId);
+  const lastOne = st0.lastShow.on && st0.shows.on && showsUsed() === showsAllowed() - 1;
+  const playLabel = w && !w.done && w.t > 10 ? 'Continue' : w && w.done ? 'Watch again' : 'Play';
+  const actions = h('div', { class: 'actions' });
+  // Before the last show of the day, one gentle extra step.
+  const start = (opts) => {
+    if (!lastOne) return hooks.play(v, plId, opts);
+    actions.replaceChildren(h('p', { class: 'lastnote', text: 'This is your last show today. After it, the library closes until tomorrow.' }),
+      h('button', { class: 'btn', onclick: () => hooks.play(v, plId, opts) }, 'Start my last show'),
+      h('button', { class: 'quiet', onclick: () => hooks.rerender() }, 'Not yet'));
+    actions.querySelector('.btn').focus();
+  };
+  const act = [h('button', { class: 'btn', onclick: () => start({}) }, playLabel)];
+  if (ch && ch.story) act.push(h('button', { class: 'quiet listen', title: 'Only the sound; the picture stays still, so you can imagine it', onclick: () => start({ listen: true }) }, '♪ Just listen'));
   if (S.pin) act.push(h('button', { class: 'quiet', onclick: async () => {
     const i = S.cfg.favourites.findIndex((f) => f.videoId === id);
     if (i >= 0) S.cfg.favourites.splice(i, 1); else S.cfg.favourites.push({ videoId: id, title: v.title, channelTitle: chName || '', description: v.description || '', published: v.published || '' });
@@ -304,6 +349,12 @@ export function renderVideo(id, plId = '') {
       await save(); hooks.rerender();
     } }, picked ? 'Unpin from Today' : 'Pin to Today'));
   }
+  const together = (S.cfg.together || []).some((x) => x.videoId === id);
+  if (S.pin) act.push(h('button', { class: 'quiet', onclick: async () => {
+    S.cfg.together = (S.cfg.together || []).filter((x) => x.videoId !== id);
+    if (!together) S.cfg.together.push({ videoId: id, title: v.title, channelTitle: chName || '' });
+    await save(); hooks.rerender();
+  } }, together ? 'Unmark “watch together”' : 'Mark “watch together”'));
   if (S.pin && st.hideVideo.on) {
     act.push(h('button', { class: 'quiet danger', onclick: async () => {
       if (!confirm('Hide "' + title(v.title) + '" for good? You can bring it back in the parent area (Curate).')) return;
@@ -317,8 +368,10 @@ export function renderVideo(id, plId = '') {
     [h('a', { class: 'back', href: plId && v.ch ? '#/playlist/' + v.ch.id + '/' + plId : v.ch ? '#/channel/' + v.ch.id : '#/' }, '← ' + (plId ? 'Playlist' : v.ch ? title(v.ch.title) : 'Today')),
       h('div', { class: 'vstill' }, thumbImg(id, true)),
       tooLong ? h('p', { class: 'status', text: 'This one is longer than the time left today.' }) : left != null ? h('p', { class: 'status', text: 'About ' + left + (left === 1 ? ' minute' : ' minutes') + ' left today.' }) : null,
-      usesShow ? h('p', { class: 'status', text: usesShow }) : null,
-      h('div', { class: 'actions' }, act)],
+      usesShow ? h('p', { class: 'status', text: lastOne ? 'This will be your last show today.' : usesShow }) : null,
+      headsUpLine(),
+      together ? h('p', { class: 'together', text: 'Watch this one with a grown-up.' }) : null,
+      (actions.append(...act), actions)],
     [h('header', { class: 'rhead' },
         h('h1', { text: title(v.title) }),
         h('p', { class: 'rmeta' }, chName ? h('span', { class: 'chname', text: chName }) : null, rest ? (chName ? '· ' : '') + rest : null)),

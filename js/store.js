@@ -3,7 +3,7 @@ import { dayKey } from './ui.js';
 import { mergeSettings, quietNow, windActive, isMarathon } from './rules.js';
 
 export const S = {
-  cfg: { categories: [], channels: [], favourites: [], dailyMinutes: 0, approved: [], hidden: [], picks: [], settings: null, hasPin: false, pinRequired: false },
+  cfg: { categories: [], channels: [], favourites: [], dailyMinutes: 0, approved: [], hidden: [], picks: [], together: [], settings: null, hasPin: false, pinRequired: false },
   playCtx: '',      // playlist the current video was opened from (for "next episode")
   feeds: {},        // channelId -> newest videos
   popular: {},      // channelId -> most-watched videos (loaded on demand)
@@ -65,7 +65,7 @@ let saveChain = Promise.resolve();
 export function save(extra, onStatus = () => {}) {
   onStatus('Saving…');
   const c = S.cfg;
-  const body = JSON.stringify({ categories: c.categories, channels: c.channels, favourites: c.favourites, dailyMinutes: c.dailyMinutes, approved: c.approved, hidden: c.hidden, picks: c.picks, settings: c.settings, ...(extra || {}) });
+  const body = JSON.stringify({ categories: c.categories, channels: c.channels, favourites: c.favourites, dailyMinutes: c.dailyMinutes, approved: c.approved, hidden: c.hidden, picks: c.picks, together: c.together || [], settings: c.settings, ...(extra || {}) });
   saveChain = saveChain
     .then(() => api('/api/config', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-pin': S.pin }, body }))
     .then(() => onStatus('Saved ✓'))

@@ -35,25 +35,49 @@ function cleanSettings(s) {
   const ranges = (Array.isArray(g('quiet').ranges) ? g('quiet').ranges : [{ from: '19:30', to: '07:00' }])
     .filter((r) => r && HM.test(r.from) && HM.test(r.to)).slice(0, 6).map((r) => ({ from: r.from, to: r.to }));
   return {
-    marathon: { on: B(g('marathon').on, false), words, maxMinutes: N(g('marathon').maxMinutes, 0, 0, 600) },
+    marathon: { on: B(g('marathon').on, true), words, maxMinutes: N(g('marathon').maxMinutes, 30, 0, 600) },
     review: { on: B(g('review').on, false) },
     hideVideo: { on: B(g('hideVideo').on, true) },
     picks: { on: B(g('picks').on, true) },
     nextEpisode: { on: B(g('nextEpisode').on, true) },
     search: { on: B(g('search').on, true) },
     thumbs: { on: B(g('thumbs').on, true) },
-    shows: { on: B(g('shows').on, false), perDay: N(g('shows').perDay, 3, 1, 20) },
-    quiet: { on: B(g('quiet').on, false), ranges },
-    breaks: { on: B(g('breaks').on, false), minutes: N(g('breaks').minutes, 2, 1, 15) },
-    wind: { on: B(g('wind').on, false), minutesBefore: N(g('wind').minutesBefore, 30, 5, 180), volume: N(g('wind').volume, 70, 10, 100) },
+    shows: { on: B(g('shows').on, true), perDay: N(g('shows').perDay, 3, 1, 20) },
+    quiet: { on: B(g('quiet').on, true), ranges },
+    breaks: { on: B(g('breaks').on, true), minutes: N(g('breaks').minutes, 2, 1, 15) },
+    wind: { on: B(g('wind').on, true), minutesBefore: N(g('wind').minutesBefore, 30, 5, 180), volume: N(g('wind').volume, 70, 10, 100), hideThumbs: B(g('wind').hideThumbs, true) },
+    books: { on: B(g('books').on, true) },
+    prompts: { on: B(g('prompts').on, true), custom: lines(g('prompts').custom) },
+    activities: { on: B(g('activities').on, true), custom: lines(g('activities').custom) },
+    headsUp: { on: B(g('headsUp').on, true), minutes: N(g('headsUp').minutes, 2, 1, 10) },
+    lastShow: { on: B(g('lastShow').on, true) },
+    themeDays: { on: B(g('themeDays').on, true), days: weekdays(g('themeDays').days) },
   };
+}
+// categoryId -> a few short lines the parent wrote
+function lines(o) {
+  const out = {};
+  if (!o || typeof o !== 'object') return out;
+  for (const [k, v] of Object.entries(o).slice(0, 30)) {
+    if (!Array.isArray(v)) continue;
+    const l = v.map((x) => str(x, 160).trim()).filter(Boolean).slice(0, 12);
+    if (l.length) out[str(k, 40)] = l;
+  }
+  return out;
+}
+// weekday (0-6) -> categoryId or 'none'
+function weekdays(o) {
+  const out = {};
+  if (!o || typeof o !== 'object') return out;
+  for (let d = 0; d < 7; d++) { const v = o[d]; if (typeof v === 'string' && v) out[d] = str(v, 40); }
+  return out;
 }
 
 const validPin = (p) => /^\d{4,8}$/.test(String(p || ''));
 
 function publicView(cfg) {
   const { pin, ...rest } = cfg;
-  return { ...rest, approved: cfg.approved || [], hidden: cfg.hidden || [], picks: cfg.picks || [], settings: cleanSettings(cfg.settings), hasPin: !!pin, pinRequired: PIN_REQUIRED };
+  return { ...rest, approved: cfg.approved || [], hidden: cfg.hidden || [], picks: cfg.picks || [], together: cfg.together || [], settings: cleanSettings(cfg.settings), hasPin: !!pin, pinRequired: PIN_REQUIRED };
 }
 
 // Accept only the shapes we expect, trimmed to sane sizes.
@@ -76,6 +100,7 @@ function clean(body, old) {
       checkedAt: Number(c.checkedAt) > 0 ? Number(c.checkedAt) : 0,
       categoryId: catIds.has(c.categoryId) ? c.categoryId : '',
       mode: c.mode === 'review' ? 'review' : 'auto',
+      story: c.story === true,
     });
   }
   const favourites = [];
@@ -90,6 +115,8 @@ function clean(body, old) {
   const hidden = body.hidden === undefined ? (old.hidden || []) : (Array.isArray(body.hidden) ? body.hidden : []).filter((x) => x && VID_ID.test(x.videoId || '')).slice(0, 500).map((x) => ({ videoId: x.videoId, title: str(x.title, 200) }));
   const picks = body.picks === undefined ? (old.picks || []) : (Array.isArray(body.picks) ? body.picks : []).filter((x) => x && VID_ID.test(x.videoId || '')).slice(0, 60)
     .map((x) => ({ videoId: x.videoId, title: str(x.title, 200), channelTitle: str(x.channelTitle, 100), description: str(x.description, 600), published: str(x.published, 40) }));
+  const together = body.together === undefined ? (old.together || []) : (Array.isArray(body.together) ? body.together : []).filter((x) => x && VID_ID.test(x.videoId || '')).slice(0, 200)
+    .map((x) => ({ videoId: x.videoId, title: str(x.title, 200), channelTitle: str(x.channelTitle, 100) }));
   const settings = body.settings === undefined ? cleanSettings(old.settings) : cleanSettings(body.settings);
   const dm = Math.round(Number(body.dailyMinutes));
   return {
@@ -97,7 +124,7 @@ function clean(body, old) {
     categories,
     channels,
     favourites,
-    approved, hidden, picks, settings,
+    approved, hidden, picks, together, settings,
     dailyMinutes: Number.isFinite(dm) ? Math.min(Math.max(dm, 0), 1440) : 0,
   };
 }

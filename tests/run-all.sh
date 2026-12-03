@@ -22,11 +22,14 @@ echo "== unit: descriptions"
 node tests/unit/explain.test.mjs 2>&1 | grep -v "Warning\|Reparsing\|eliminate\|trace-warn" | tail -8
 node tests/unit/explain.test.mjs >/dev/null 2>&1 || bad=$((bad+1))
 
+echo "== unit: habits"
+node tests/unit/habits.test.mjs 2>&1 | grep -v "^PASS" | tail -8
+node tests/unit/habits.test.mjs >/dev/null 2>&1 || bad=$((bad+1))
 echo "== unit: search"
 node tests/unit/fuzzy.test.mjs 2>&1 | grep -v "^PASS" | tail -8
 node tests/unit/fuzzy.test.mjs >/dev/null 2>&1 || bad=$((bad+1))
 
-for f in core pages suggest features search-and-states break-scenes player-options narration motion playlists alignment widescreen; do
+for f in core pages suggest habits features search-and-states break-scenes player-options narration motion playlists alignment widescreen; do
   echo; echo "== ui: $f"; seed
   log=$(node "tests/ui/$f.test.js" "$OUT" 2>&1)
   echo "$log" | grep -E "FAIL|PASSED|FAILED|checks pass|AUDIT" | head -20

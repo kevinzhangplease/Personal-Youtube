@@ -1,5 +1,5 @@
 // Parent area: PIN, adding channels, categories, bookmarks, limits.
-import { $, h, thumbFallback, title, blurb, explain } from './ui.js';
+import { $, h, thumbFallback, title, blurb, explain, switchBtn } from './ui.js';
 import { S, api, save, loadFeeds, saveLocal, freshUsage } from './store.js';
 import { speak, supported, englishVoices, pickVoice } from './narrator.js';
 import { renderCurate, renderActivity } from './curate.js';
@@ -85,6 +85,7 @@ function renderManage() {
     list.append(h('div', { class: 'item' },
       c.avatar ? h('img', { src: c.avatar, alt: '' }) : null,
       h('div', { class: 'name', text: title(c.title) }), catSelect(c), modeSelect(c),
+      h('span', { title: 'Story channel: its videos get a “Just listen” button (sound only, the picture stays still)' }, switchBtn(!!c.story, (v) => { c.story = v; doSave().then(renderManage); }, 'Story')),
       h('button', { class: 'quiet danger', onclick: () => { if (confirm('Remove ' + title(c.title) + '?')) { cfg.channels = cfg.channels.filter((x) => x !== c); delete S.feeds[c.id]; doSave().then(renderManage); } } }, 'Remove')));
   }
   const cl = $('catList'); cl.replaceChildren();

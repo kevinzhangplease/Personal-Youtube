@@ -91,8 +91,10 @@ var ok=['paper','sage','sky','evening','midnight'];document.documentElement.data
 <!-- End of a video (and the little break) -->
 <section id="endcard" class="screen" hidden>
   <div class="screen-inner">
-    <p class="eyebrow">That’s the end</p>
+    <div class="closebook" aria-hidden="true"><i class="lp"></i><i class="rp"></i></div>
+    <p class="eyebrow" id="endEyebrow">That’s the end</p>
     <h1 id="endHeading">Well watched.</h1>
+    <p id="endPrompt" class="prompt" hidden></p>
     <div id="breakBox" hidden>
       <div class="break-card"><div id="breakScene" class="break-scene" aria-hidden="true"></div></div>
       <div class="break-progress">
@@ -103,6 +105,7 @@ var ok=['paper','sage','sky','evening','midnight'];document.documentElement.data
     </div>
     <div id="endActions">
       <a href="#/" id="endBack" class="btn">Back to today</a>
+      <a id="endBook" class="quiet booklink" target="_blank" rel="noopener" hidden>Find a book about “<span id="endBookTopic"></span>” at the library</a>
       <a href="#/" id="endNext" class="quiet" hidden></a>
     </div>
   </div>

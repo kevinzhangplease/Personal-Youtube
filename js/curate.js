@@ -1,6 +1,7 @@
 // Parent area: the Curate tab (review queue, picks, hidden videos) and the Activity diary.
 import { $, h, ago, fmtLen, title, brief, explain, thumbFallback, switchBtn } from './ui.js';
 import { S, save, saveLocal, settings, needsReview, lengthOf } from './store.js';
+import { weekSummary } from './habits.js';
 
 const setSaved = (t, bad) => { const s = $('saved'); if (s) { s.textContent = t; s.style.color = bad ? 'var(--err)' : ''; } };
 const doSave = () => save(null, setSaved);
@@ -44,6 +45,15 @@ export function renderCurate({ gotoSettings }) {
       h('button', { class: 'quiet danger', onclick: async () => { S.cfg.picks = S.cfg.picks.filter((x) => x.videoId !== p.videoId); await doSave(); rerender(); } }, 'Unpin')));
   }
 
+  // --- watch together
+  root.append(h('h2', { text: 'Watch together' }));
+  root.append(note('Videos marked here say “Watch this one with a grown-up” on their page. Mark one from any video page while parent mode is on.'));
+  for (const x of S.cfg.together || []) {
+    root.append(h('div', { class: 'item' }, h('img', { class: 'sq', src: thumbFallback(x.videoId), alt: '' }),
+      h('div', { class: 'name', text: title(x.title || x.videoId) + (x.channelTitle ? ' — ' + title(x.channelTitle) : '') }),
+      h('button', { class: 'quiet danger', onclick: async () => { S.cfg.together = S.cfg.together.filter((y) => y.videoId !== x.videoId); await doSave(); rerender(); } }, 'Unmark')));
+  }
+
   // --- hidden
   root.append(h('h2', { text: 'Hidden videos' }));
   if (!S.cfg.hidden.length) root.append(note('Nothing hidden. Use “Hide this video” on a video page, or Hide in the review list.'));
@@ -69,6 +79,15 @@ export function renderActivity() {
     h('div', { class: 'row2' },
       switchBtn(rec, (v) => { S.mem.device.record = v; saveLocal(); renderActivity(); }, 'Diary: ' + (rec ? 'On' : 'Off')),
       h('button', { class: 'quiet danger', onclick: () => { if (confirm('Clear the whole diary on this device?')) { S.mem.activity = []; saveLocal(); renderActivity(); } } }, 'Clear')));
+  // The week at a glance, with two things to ask about
+  const wk = weekSummary(S.mem.activity);
+  if (wk.shows) {
+    root.append(h('div', { class: 'week' },
+      h('h2', { text: 'This week' }),
+      h('p', { text: wk.shows + (wk.shows === 1 ? ' show' : ' shows') + ', about ' + wk.mins + ' minutes in all.' + (wk.channels.length ? ' Mostly ' + wk.channels.map((c) => title(c.name)).join(', ') + '.' : '') }),
+      wk.topics.length ? h('p', { class: 'muted', text: 'Topics: ' + wk.topics.join(' · ') }) : null,
+      ...wk.starters.map((t) => h('p', { class: 'starter', text: t }))));
+  }
   const weekAgo = Date.now() - 7 * 864e5;
   const list = S.mem.activity.filter((e) => e.at >= weekAgo).slice().reverse();
   if (!list.length) return void root.append(note(rec ? 'Nothing yet. A show appears here once it has played for a minute.' : 'The diary is switched off.'));

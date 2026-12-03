@@ -1,6 +1,7 @@
 import { $, title, blurb } from './ui.js';
 import { S, api, loadAll, loadLocal, saveLocal, getTheme, closedState, settings, windNow, channelById, allowed } from './store.js';
 import { nextAfter } from './rules.js';
+import { topicOf, bookUrl, listFor, pickFor, STARTER_PROMPTS, STARTER_ACTIVITIES } from './habits.js';
 import { pickScenes, sceneById, sceneSvg } from './scenes.js';
 import { speak, supported as speechSupported, END_LINE } from './narrator.js';
 import { applyDeviceMode } from './tv.js';
@@ -18,7 +19,8 @@ function applyTheme() {
   const evening = mins >= 17 * 60 + 30 || mins < 6 * 60 + 30;
   document.documentElement.dataset.theme = pref === 'auto' ? (evening ? 'evening' : 'paper') : THEMES.includes(pref) ? pref : 'paper';
   $('clock').textContent = d.toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' });
-  if (S.cfg && !settings().thumbs.on) document.documentElement.dataset.nothumbs = '1'; else delete document.documentElement.dataset.nothumbs;
+  const wordsOnly = S.cfg && (!settings().thumbs.on || (windNow(d) && settings().wind.hideThumbs));   // evening wind-down can switch pictures off
+  if (wordsOnly) document.documentElement.dataset.nothumbs = '1'; else delete document.documentElement.dataset.nothumbs;
   if (windNow(d)) document.documentElement.dataset.wind = '1'; else delete document.documentElement.dataset.wind;   // evening wind-down
 }
 
@@ -160,8 +162,29 @@ function sayEnd() {
   endSpeechTimer = setTimeout(() => { endSpeech = speak(END_LINE, { voiceName: n.voice, rate: n.rate || 0.9 }); }, 600);
 }
 
+// The kind of show it was (its category), for the question and the break idea.
+function catOf(v) { const ch = v && (v.ch || channelById(v.channelId)); const k = ch && S.cfg.categories.find((x) => x.id === ch.categoryId); return { id: k ? k.id : '_all', name: k ? k.name : '' }; }
+
 function showEnd(vid) {
-  const st = settings();
+  const st = settings(), cat = catOf(vid), key = vid ? vid.id : '';
+  // After the day's last show the library closes like a book, instead of going back to the shelf.
+  const closing = st.lastShow.on && closedState().closed;
+  $('endcard').classList.toggle('closing', closing);
+  $('endEyebrow').textContent = closing ? 'That was the last show' : 'That’s the end';
+  // One open question, and a library book about the same topic.
+  const q = st.prompts.on ? pickFor(listFor(st.prompts.custom, cat.id, cat.name, STARTER_PROMPTS), key) : '';
+  $('endPrompt').hidden = !q; $('endPrompt').textContent = q;
+  const topic = st.books.on && vid ? topicOf(vid.title, vid.ch ? vid.ch.title : vid.chTitle) : '';
+  $('endBook').hidden = !topic;
+  if (topic) { $('endBook').href = bookUrl(topic); $('endBookTopic').textContent = topic; }
+  // An off-screen idea for the break.
+  $('breakMsg').textContent = st.activities.on ? pickFor(listFor(st.activities.custom, cat.id, cat.name, STARTER_ACTIVITIES), key + 'b') : 'A little break: stretch and sip some water.';
+  $('endBack').textContent = closing ? 'Goodnight, library' : 'Back to today';
+  if (closing) {
+    $('endNext').hidden = true; $('endHeading').textContent = 'The library is closing for today.';
+    S.mem.breakUntil = 0; saveLocal(); stopEndSpeech();
+    $('endcard').hidden = false; runBreak(); return;
+  }
   const nx = $('endNext'); nx.hidden = true;                    // a suggestion the child must choose; never plays by itself
   if (st.nextEpisode.on && S.playCtx && vid) {
     const list = S.plVideos[S.playCtx] || [];
@@ -180,14 +203,15 @@ $('endBack').addEventListener('click', closeEnd);
 $('endNext').addEventListener('click', closeEnd);
 $('breakSkip').addEventListener('click', () => askPin(() => { S.mem.breakUntil = 0; saveLocal(); runBreak(); }));
 
-function play(v, plId = '') {
+function play(v, plId = '', opts = {}) {
   stopEndSpeech();
   if (breakLeft() > 0) { $('endHeading').textContent = END_LINE; $('endcard').hidden = false; runBreak(); return; }   // still on a break
   S.playCtx = plId;
+  $('endcard').classList.remove('closing');
   openPlayer(v, (reason, vid) => {
     if (reason === 'ended') showEnd(vid);
     rerender();
-  });
+  }, opts);
 }
 
 /* ---------- the remote's Back button (also used by the Android TV app) ---------- */

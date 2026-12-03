@@ -1,7 +1,8 @@
 // Parent area: the extra Settings sections. Each switch can be turned on or off, and each value adjusted.
 import { $, h, switchBtn } from './ui.js';
 import { S, save, saveLocal, settings } from './store.js';
-import { parseHM, fmtClock } from './rules.js';
+import { parseHM, fmtClock, CALM } from './rules.js';
+import { STARTER_PROMPTS, STARTER_ACTIVITIES, kindOf, dayName } from './habits.js';
 
 const setSaved = (t, bad) => { const s = $('saved'); if (s) { s.textContent = t; s.style.color = bad ? 'var(--err)' : ''; } };
 let hooks = { deviceChanged: () => {}, settingsChanged: () => {} };
@@ -25,7 +26,35 @@ const section = (t, ...kids) => [h('h2', { text: t }), ...kids];
 export function renderSettingsExtra() {
   const root = $('settingsExtra'); if (!root) return;
   const st = settings(), d = S.mem.device;
+  const cats = S.cfg.categories;
+  // One box per category: the parent's own lines, or (empty) the starter set shown faintly.
+  const editor = (key, starters, what) => h('div', { class: 'habit-edit' },
+    ...(cats.length ? cats : [{ id: '_all', name: 'All videos' }]).map((k) => {
+      const own = (st[key].custom[k.id] || []).join('\n');
+      return h('details', {},
+        h('summary', { text: k.name + (own ? ' — your own ' + what : ' — starter ' + what) }),
+        h('textarea', { rows: '5', 'aria-label': what + ' for ' + k.name, placeholder: starters[kindOf(k.name)].join('\n'),
+          onchange: (e) => commit((x) => { const l = e.target.value.split('\n').map((t) => t.trim()).filter(Boolean).slice(0, 12); if (l.length) x[key].custom[k.id] = l; else delete x[key].custom[k.id]; }, true) }, own),
+        h('p', { class: 'muted small', text: 'One per line. Leave empty to use the starter ' + what + ' shown faintly.' }));
+    }));
+  const calmOn = st.shows.on && st.quiet.on && st.breaks.on && st.wind.on && st.marathon.on;
   root.replaceChildren(
+    ...section('Habits — all devices',
+      row('Calm setup', h('button', { class: 'btn', onclick: () => commit((x) => { for (const [k, v] of Object.entries(CALM)) Object.assign(x[k], v); if (!x.quiet.ranges.length) x.quiet.ranges.push({ from: '19:30', to: '07:00' }); }, true) }, calmOn ? 'Apply again' : 'Turn on Calm setup'),
+        'One tap: 3 shows a day, a 2-minute break after each, quiet hours, evening wind-down (words only, softer volume) and no long videos or livestreams. ' + (calmOn ? 'It is on now.' : 'Each part can still be changed below.')),
+      row('Words only in the evening', onOff(st.wind.hideThumbs, (v) => commit((x) => { x.wind.hideThumbs = v; }, true)), 'During the wind-down, lists show words without pictures.'),
+      row('“Find a book about this”', onOff(st.books.on, (v) => commit((x) => { x.books.on = v; }, true)), 'At the end of a show: a link to search the North Vancouver District Public Library for the same topic. Only the topic words are sent.'),
+      row('A question at the end', onOff(st.prompts.on, (v) => commit((x) => { x.prompts.on = v; }, true)), 'One open question after each show, such as “What do you think happens next?”'),
+      ...(st.prompts.on ? [editor('prompts', STARTER_PROMPTS, 'questions')] : []),
+      row('Ideas for the break', onOff(st.activities.on, (v) => commit((x) => { x.activities.on = v; }, true)), 'An off-screen idea during the break, matched to the kind of show (act it out, dance it, try it).'),
+      ...(st.activities.on ? [editor('activities', STARTER_ACTIVITIES, 'ideas')] : []),
+      row('Heads-up before the end', h('span', { class: 'sctl-in' }, onOff(st.headsUp.on, (v) => commit((x) => { x.headsUp.on = v; }, true)), st.headsUp.on ? num(st.headsUp.minutes, 1, 10, (n) => commit((x) => { x.headsUp.minutes = n; }), 'minutes before') : null),
+        'A gentle note before the time runs out or quiet time starts: over the video, and on the pages between shows.'),
+      row('Last-show goodbye', onOff(st.lastShow.on, (v) => commit((x) => { x.lastShow.on = v; }, true)), 'Before the last show: “This is your last show today”. Afterwards the library closes like a book instead of going back to the shelf.'),
+      row('Theme days', onOff(st.themeDays.on, (v) => commit((x) => { x.themeDays.on = v; }, true)), 'Each day a different category leads on Today. Automatic rotates through your categories; or choose a category for a day.'),
+      ...(st.themeDays.on && cats.length ? [h('div', { class: 'themedays' }, ...[1, 2, 3, 4, 5, 6, 0].map((d) => h('label', {}, h('span', { text: dayName(d) }),
+        sel(st.themeDays.days[d] || '', [['', 'Automatic'], ['none', 'No theme'], ...cats.map((k) => [k.id, k.name])], (v) => commit((x) => { if (v) x.themeDays.days[d] = v; else delete x.themeDays.days[d]; })))))] : [])),
+
     ...section('Time and rhythm — all devices',
       row('Shows per day', h('span', { class: 'sctl-in' }, onOff(st.shows.on, (v) => commit((s) => { s.shows.on = v; }, true)), st.shows.on ? num(st.shows.perDay, 1, 20, (n) => commit((s) => { s.shows.perDay = n; }), 'shows') : null),
         'A show counts once it has played for a minute. Shown as quiet dots on Today.'),

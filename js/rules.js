@@ -1,18 +1,28 @@
 // The rules behind the parent controls. Pure functions (no page, no network) so they can be tested on their own.
 
 export const DEFAULTS = {
-  marathon: { on: false, words: ['live', 'livestream', '24/7', 'hour', 'hours', 'marathon', 'compilation'], maxMinutes: 0 },
+  // Calm setup: on for a new library. (A library whose settings were already saved keeps them.)
+  marathon: { on: true, words: ['live', 'livestream', '24/7', 'hour', 'hours', 'marathon', 'compilation'], maxMinutes: 30 },
   review: { on: false },
   hideVideo: { on: true },
   picks: { on: true },
   nextEpisode: { on: true },
   search: { on: true },
   thumbs: { on: true },
-  shows: { on: false, perDay: 3 },
-  quiet: { on: false, ranges: [{ from: '19:30', to: '07:00' }] },
-  breaks: { on: false, minutes: 2 },
-  wind: { on: false, minutesBefore: 30, volume: 70 },
+  shows: { on: true, perDay: 3 },
+  quiet: { on: true, ranges: [{ from: '19:30', to: '07:00' }] },
+  breaks: { on: true, minutes: 2 },
+  wind: { on: true, minutesBefore: 30, volume: 70, hideThumbs: true },
+  // Habits
+  books: { on: true },                       // "Find a book about this" on the end card
+  prompts: { on: true, custom: {} },         // one open question on the end card (categoryId -> own lines)
+  activities: { on: true, custom: {} },      // an off-screen idea during the break
+  headsUp: { on: true, minutes: 2 },         // a gentle warning before time runs out or quiet time starts
+  lastShow: { on: true },                    // "This is your last show today", then the library closes for the day
+  themeDays: { on: true, days: {} },         // weekday (0-6) -> categoryId, 'none', or '' for automatic
 };
+// The values "Calm setup" switches on in one go.
+export const CALM = { marathon: { on: true, maxMinutes: 30 }, shows: { on: true, perDay: 3 }, quiet: { on: true }, breaks: { on: true, minutes: 2 }, wind: { on: true, minutesBefore: 30, hideThumbs: true } };
 
 // Fill anything missing with the defaults, so older saved settings keep working.
 export function mergeSettings(raw) {
@@ -20,7 +30,10 @@ export function mergeSettings(raw) {
   for (const [k, d] of Object.entries(DEFAULTS)) {
     const r = raw && typeof raw[k] === 'object' && raw[k] ? raw[k] : {};
     out[k] = { ...d, ...r };
-    for (const [kk, dv] of Object.entries(d)) if (Array.isArray(dv) && !Array.isArray(out[k][kk])) out[k][kk] = dv.slice();
+    for (const [kk, dv] of Object.entries(d)) {
+      if (Array.isArray(dv) && !Array.isArray(out[k][kk])) out[k][kk] = dv.slice();
+      else if (dv && typeof dv === 'object' && !Array.isArray(dv) && (typeof out[k][kk] !== 'object' || !out[k][kk] || Array.isArray(out[k][kk]))) out[k][kk] = { ...dv };
+    }
   }
   return out;
 }

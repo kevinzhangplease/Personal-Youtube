@@ -20,10 +20,22 @@ Live at the Vercel address for this project; the library (channels, categories, 
 ## The parent area
 | Tab | What it does |
 |---|---|
-| **Library** | Add a channel (paste a link or `@handle`) or a bookmarked video. Choose each channel's category and whether it is *Automatic* or *Review first*. |
-| **Curate** | Approve or hide videos from *Review first* channels; see what is pinned to Today; unhide videos. |
-| **Activity** | A diary of what was watched on this device (kept on the device, never sent anywhere). |
+| **Library** | Add a channel (type its name for suggestions, or paste a link or `@handle`) or a bookmarked video. Choose each channel's category, whether it is *Automatic* or *Review first*, and whether it is a *Story* channel (adds “Just listen”). |
+| **Curate** | Approve or hide videos from *Review first* channels; see what is pinned to Today and what is marked *Watch together*; unhide videos. |
+| **Activity** | *This week* (shows, minutes, topics and two conversation starters), then a diary of what was watched on this device (kept on the device, never sent anywhere). |
 | **Settings** | Everything below. Every item is a switch you can turn on or off, with its numbers adjustable. |
+
+### Habits (synced to every device)
+A new library starts with **Calm setup** on: 3 shows a day, a 2-minute break after each, quiet hours 7:30 p.m.–7:00 a.m., the evening wind-down and no videos over 30 minutes or livestreams. A library whose settings were already saved keeps them; the **Calm setup** button turns it all on in one tap.
+- **Words only in the evening** — during the wind-down, lists show no pictures.
+- **Follow-along reading** — on the title card, each word of the description lights up as the narrator reads it.
+- **Just listen** — on Story channels: sound only, the picture stays a soft still.
+- **A question at the end** and **Ideas for the break** — starter sets for each kind of category (stories, science, music, art, words, general), editable per category.
+- **“Find a book about this”** — after a show, a link that searches the North Vancouver District Public Library for the topic (only the topic words are sent).
+- **Heads-up** — a gentle note 2 minutes before time runs out or quiet time starts.
+- **Last-show goodbye** — “This is your last show today” before it starts; afterwards the library closes like a book.
+- **Theme days** — a different category leads on Today each day (automatic, or chosen per weekday). Today also shows a shrinking circle for the time left.
+- **Watch together** — mark a video on its page (parent mode); it then says “Watch this one with a grown-up”.
 
 ### Settings (synced to every device)
 - **Shows per day** — a show counts after a minute of watching; shown as dots on Today.

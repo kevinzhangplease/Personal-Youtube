@@ -56,7 +56,8 @@ function chunk(text) {
 }
 
 // Returns a handle: {finished, cancel(), done}. `finished` flips to true when the last word has been spoken.
-export function speak(text, { voiceName = '', rate = 0.9 } = {}) {
+// onWord(i): called with the position (in `text`) of each word as it is spoken, where the browser reports it (for follow-along reading).
+export function speak(text, { voiceName = '', rate = 0.9, onWord = null } = {}) {
   const h = { finished: false, cancelled: false, cancel() { h.cancelled = true; h.finished = true; try { speechSynthesis.cancel(); } catch {} } };
   h.done = (async () => {
     if (!supported() || !text) { h.finished = true; return; }
@@ -64,6 +65,7 @@ export function speak(text, { voiceName = '', rate = 0.9 } = {}) {
     if (h.cancelled) return;
     const voice = pickVoice(voices, voiceName);
     const parts = chunk(text);
+    const starts = []; { let at = 0; for (const p of parts) { const k = text.indexOf(p, at); starts.push(k < 0 ? at : k); at = (k < 0 ? at : k) + p.length; } }
     try { speechSynthesis.cancel(); if (speechSynthesis.resume) speechSynthesis.resume(); } catch {}
     const words = text.split(/\s+/).length;
     const watchdog = Math.min(60, words / (rate * 1.8) + 6) * 1000;   // never wait forever if the browser forgets to say it is done
@@ -72,7 +74,8 @@ export function speak(text, { voiceName = '', rate = 0.9 } = {}) {
       const timer = setTimeout(resolve, watchdog);
       const next = () => {
         if (h.cancelled || i >= parts.length) { clearTimeout(timer); return resolve(); }
-        const u = new SpeechSynthesisUtterance(parts[i++]);
+        const base = starts[i], u = new SpeechSynthesisUtterance(parts[i++]);
+        if (onWord) u.onboundary = (e) => { if (!e.name || e.name === 'word') { try { onWord(base + e.charIndex); } catch {} } };
         if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
         u.rate = rate; u.pitch = 1.05; u.volume = 1;
         u.onend = next; u.onerror = next;

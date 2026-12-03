@@ -1,11 +1,13 @@
 // The locked-down player: YouTube's own player underneath, our own glass and controls on top.
 import { $, fmtTime, fmtLen, thumbUrl, title, blurb, brief, explain } from './ui.js';
 import { S, saveLocal, limitSecs, overLimit, closedState, settings, windNow, logShow } from './store.js';
+import { minutesToQuiet } from './rules.js';
 import { speak, supported as speechSupported, buildScript, briefDesc } from './narrator.js';
 
 let yt = null, ytReady = null, cur = null, onClose = () => {};
 let ticker = 0, lastSave = 0, uiTimer = 0, warned = false, state = -1, stall = 0, applied = false;
 let played = 0, counted = false, actEntry = null, quietNoted = false;
+let listening = false, headsNoted = false;
 let introRun = 0, introActive = false, ready = false, started = false, closing = false, resumeAt = 0, narr = null, userMuted = false;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const RATES = [0.75, 1, 1.25, 1.5];
@@ -31,15 +33,17 @@ function loadYT() {
 export const isOpen = () => !$('player').hidden;
 
 // v: {id, title, ...}; closeCb(reason) with reason 'back' | 'ended' | 'limit'
-export async function openPlayer(v, closeCb) {
+// opts.listen: sound only; the picture stays a still, so the child imagines it (story channels).
+export async function openPlayer(v, closeCb, opts = {}) {
   if (overLimit()) return closeCb('limit');
+  listening = !!opts.listen; headsNoted = false;
   cur = v; onClose = closeCb; warned = false; state = UNSTARTED; applied = false; ready = false; started = false; closing = false;
   played = 0; counted = false; actEntry = null; quietNoted = false;
   closeOpts(); syncOptsUI();
   const w = S.mem.watched[v.id];
   resumeAt = w && !w.done && w.t > 10 ? Math.floor(w.t - 3) : 0;
   const p = $('player');
-  p.classList.remove('paused', 'fadeout'); p.hidden = false; p.classList.add('ui', 'entering'); void p.offsetWidth; p.classList.remove('entering');   // fade up from black
+  p.classList.remove('paused', 'fadeout'); p.classList.toggle('listen', listening); p.hidden = false; p.classList.add('ui', 'entering'); void p.offsetWidth; p.classList.remove('entering');   // fade up from black
   $('pmsg').hidden = true;
   $('title').textContent = title(v.title);
   $('coverImg').style.backgroundImage = 'url(' + thumbUrl(v.id) + ')';
@@ -97,7 +101,15 @@ async function runIntro(v) {
   el.className = ''; el.hidden = false; void el.offsetWidth; el.classList.add('i-show');
   await sleep(1200); if (!alive()) return;
   const n = S.mem.narration || {};
-  if (n.on !== false && speechSupported()) narr = speak(script, { voiceName: n.voice, rate: n.rate || 0.9 });
+  // Follow-along: each word of the description lights up as it is read aloud, so early readers can follow.
+  const flat = brief.replace(/\s+/g, ' '), descAt = flat ? script.indexOf(flat) : -1, offs = []; { let o = 0; for (const w of words) { offs.push(o); o += w.replace(/\s+/g, ' ').length + 1; } }
+  const onWord = descAt < 0 ? null : (pos) => {
+    if (!alive()) return;
+    const rel = pos - descAt; if (rel < 0 || rel >= flat.length) { dEl.querySelectorAll('.now').forEach((x) => x.classList.remove('now')); return; }
+    let i = 0; while (i + 1 < offs.length && offs[i + 1] <= rel) i++;
+    [...dEl.children].forEach((x, k) => { if (k <= i) x.classList.add('on'); x.classList.toggle('now', k === i); });
+  };
+  if (n.on !== false && speechSupported()) narr = speak(script, { voiceName: n.voice, rate: n.rate || 0.9, onWord });
   await sleep(300); if (!alive()) return;
   // Slow, even reveal: title written out over ~6s, then the line, the details, then the description word by word.
   const per = Math.max(70, Math.min(150, 6000 / Math.max(chars.length, 1)));
@@ -155,7 +167,7 @@ function onState(e) {
   p.classList.toggle('paused', !playing && state !== UNSTARTED);
   $('cPlay').textContent = playing ? '⏸' : '▶';
   // Keep the video hidden unless it is really playing, so YouTube's own overlays never show.
-  setCover(state !== PLAYING, state === BUFFERING || state === UNSTARTED);
+  setCover(state !== PLAYING || listening, state === BUFFERING || state === UNSTARTED);
   if (state === PLAYING) {
     clearTimeout(stall); $('pmsg').hidden = true;
     if (!applied) { applied = true; applyCaptions(); applyRate(); }
@@ -191,7 +203,13 @@ function tick() {
     if (actEntry) actEntry.secs = Math.round(played);
     if (Math.round(played * 2) % 20 === 0) applyVolumeCap();
     if (!quietNoted && closedState().reason === 'quiet') { quietNoted = true; showToast('Quiet time has started. This is the last show for now.'); }
-    const left = limitSecs() - S.mem.usage.secs;
+    const left = limitSecs() - S.mem.usage.secs, hu = settings().headsUp;
+    if (hu.on && !headsNoted) {    // a gentle heads-up before time runs out or quiet time starts
+      const st = settings(), d = new Date();
+      const q = st.quiet.on ? minutesToQuiet(d.getHours() * 60 + d.getMinutes(), st.quiet.ranges) : Infinity;
+      const n = Math.min(isFinite(left) ? Math.ceil(left / 60) : Infinity, q);
+      if (n > 0 && n <= hu.minutes) { headsNoted = warned = true; showToast(n <= 1 ? 'About one more minute, then the library rests.' : 'About ' + n + ' more minutes, then the library rests.'); }
+    }
     if (isFinite(left) && left <= 60 && left > 0 && !warned) { warned = true; showToast('One minute left today'); }
     if (left <= 0) { saveLocal(); closePlayer('limit'); }
   }

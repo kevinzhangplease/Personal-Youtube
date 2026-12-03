@@ -28,7 +28,7 @@ eq(isMarathon('A Short Story', 0, cfg), false, 'unknown length is allowed'); eq(
 
 eq(dots(1, 3), '●○○', 'dots'); eq(dots(5, 3), '●●●', 'dots capped');
 eq(nextAfter([{ id: 'a' }, { id: 'b' }, { id: 'c' }], 'b'), { id: 'c' }, 'next'); eq(nextAfter([{ id: 'a' }], 'a'), null, 'no next');
-const m = mergeSettings({ shows: { on: true } }); eq([m.shows.on, m.shows.perDay, m.quiet.on, m.hideVideo.on], [true, 3, false, true], 'merge fills defaults');
+const m = mergeSettings({ shows: { on: false } }); eq([m.shows.on, m.shows.perDay, m.quiet.on, m.hideVideo.on, typeof m.prompts.custom], [false, 3, true, true, 'object'], 'merge fills defaults (Calm setup on for anything not saved)');
 eq(mergeSettings(null).wind.volume, 70, 'merge of nothing');
 console.log(bad ? bad + ' unit test(s) failed' : 'all rules tests pass');
 process.exit(bad ? 1 : 0);

@@ -187,7 +187,7 @@ const tz = (p) => p.evaluate(() => { const d = new Date(); return d.getHours() *
   // ---- 15. the settings screens save every switch (clicking through the real controls)
   ({ p, ctx } = await open(b));
   await openParent(p); await p.click('.ptabs button[data-pane=settings]'); await p.waitForTimeout(500);
-  const row = (name) => p.locator(`.srow:has-text("${name}")`).first();
+  const row = (name) => p.locator(`.srow:has(.slabel > div:first-child:has-text("${name}"))`).first();   // match the label only, not the hints
   await row('Shows per day').locator('button').first().click(); await p.waitForTimeout(700);
   await row('Shows per day').locator('input[type=number]').fill('4'); await row('Shows per day').locator('input[type=number]').press('Tab'); await p.waitForTimeout(700);
   await row('Quiet hours').locator('button').first().click(); await p.waitForTimeout(700);
