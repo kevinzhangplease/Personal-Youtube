@@ -776,3 +776,7 @@ html[data-nothumbs] .lpane .vstill{display:none}
 .ltoggle[aria-checked=true]{color:var(--ink)}
 .ltoggle[aria-checked=true] .box{background:var(--accent);border-color:var(--accent)}
 .ltoggle[aria-checked=true] .box::after{opacity:1}
+
+/* video page: title and description use the whole width of the sheet */
+.rpane .rhead h1{text-wrap:wrap;max-width:none}
+.rpane .dpara,.rpane .pg.prose>*{max-width:none}

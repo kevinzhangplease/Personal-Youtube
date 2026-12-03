@@ -150,7 +150,7 @@ const tz = (p) => p.evaluate(() => { const d = new Date(); return d.getHours() *
 
   // ---- 12. activity diary pane
   const seed = Date.now();
-  ({ p, ctx } = await open(b, { init: deviceInit({ activity: [{ id: 'a1', title: 'Rainy Day Songs', channel: 'Bluey', at: seed - 3600e3, secs: 600 }, { id: 'a2', title: 'Counting to Ten', channel: 'SciShow Kids', at: seed - 36 * 3600e3, secs: 300 }] }) }));
+  ({ p, ctx } = await open(b, { init: deviceInit({ activity: [{ id: 'a1', title: 'Rainy Day Songs', channel: 'Bluey', at: seed - 20e3, secs: 600 }, { id: 'a2', title: 'Counting to Ten', channel: 'SciShow Kids', at: seed - 36 * 3600e3, secs: 300 }] }) }));
   await openParent(p); await p.click('.ptabs button[data-pane=activity]'); await p.waitForTimeout(400);
   const act = await p.textContent('#activityRoot'); ok(act.includes('Rainy Day Songs') && act.includes('Today') && act.includes('Counting to Ten'), 'Activity tab lists shows by day');
   await p.click('#activityRoot button:has-text("Clear")'); await p.waitForTimeout(300);

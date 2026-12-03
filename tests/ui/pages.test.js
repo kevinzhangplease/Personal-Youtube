@@ -76,7 +76,9 @@ const BLUEY = 'UCVzLLZkDuFGAE2BGdBuBNBg', SCI = 'UCRFIPG2u1DxKLNuE3y2SjHA';
 
   // ---- Videos <-> Playlists: the sheet and title stay, only the content below folds up and unfolds
   ({ p, ctx } = await open(b, { path: '/#/channel/' + BLUEY, wait: '.rpane .row', reduced: false, settle: 1500 }));
+  await p.evaluate(() => { document.querySelector('.lpane').dataset.same = '1'; });
   await p.click('.ctabs a:has-text("Playlists")'); await p.waitForTimeout(250);
+  ok(await p.evaluate(() => document.querySelector('.lpane').dataset.same === '1' && !document.querySelector('.lpane').classList.contains('slide-in')), 'Tabs: the left pane is the very same element, untouched');
   ok(await p.locator('#ghosts .ghost-content').count() === 1 && await p.locator('#ghosts .ghost').count() === 0 && await p.locator('#view .rpane.enter').count() === 0, 'Tabs: only the content folds up; the sheet and title do not animate');
   await p.waitForTimeout(3500);
   ok(await p.locator('.rpane .plrow').count() > 0 && await p.locator('#ghosts > *').count() === 0, 'Tabs: the playlists have arrived');

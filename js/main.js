@@ -5,7 +5,7 @@ import { pickScenes, sceneById, sceneSvg } from './scenes.js';
 import { speak, supported as speechSupported, END_LINE } from './narrator.js';
 import { applyDeviceMode } from './tv.js';
 import { setSettingsHooks } from './settings-ui.js';
-import { renderToday, renderLibrary, renderChannel, renderPlaylist, renderVideo, renderBookmarks, renderSearch, setHooks } from './views.js';
+import { renderToday, renderLibrary, renderChannel, renderPlaylist, renderVideo, renderBookmarks, renderSearch, setHooks, keepLeftPane } from './views.js';
 import { openPlayer, closePlayer, initPlayerControls, isOpen, playerBack, applyVolumeCap } from './player.js';
 import { THEMES } from './themes.js';
 import { flowMode } from './pager.js';
@@ -48,7 +48,7 @@ let lastName = route().name, lastArg = route().arg, navToken = 0;
 // waits; then the new sheet's background unfolds from the top, its title fades in, its content unfolds and its items
 // fade in one at a time. When only the content changes (Videos <-> Playlists, library tabs) the sheet and title stay and
 // only the content below folds up and unfolds again.
-function sheetTransition(fn, { slide = false, contentOnly = false } = {}) {
+function sheetTransition(fn, { slide = false, contentOnly = false, keepLeft = false } = {}) {
   const v = $('view'), old = v.querySelector('.rpane'), live = !reduced() && !flowMode();
   let ghost = null;
   const src = live && old ? (contentOnly ? old.querySelector(':scope > .paged') : old) : null;
@@ -60,6 +60,7 @@ function sheetTransition(fn, { slide = false, contentOnly = false } = {}) {
     ghost.style.removeProperty('--d');
     Object.assign(ghost.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0' });
   }
+  keepLeftPane(keepLeft ? v.querySelector('.lpane') : null);
   fn();
   if (ghost) {
     // it lives in its own layer, so refreshing the screen underneath can't disturb it
@@ -85,9 +86,9 @@ function sheetTransition(fn, { slide = false, contentOnly = false } = {}) {
 async function turnPage() {
   const { name, arg } = route(), same = name === lastName;
   const contentOnly = same && name === 'channel' && arg === lastArg;
-  lastName = name; lastArg = arg; ++navToken;
+  lastName = name; lastArg = arg; ++navToken; keepLeftPane(null);
   if (reduced() || (same && name === 'search')) { render(); return; }
-  sheetTransition(render, { slide: !same, contentOnly });
+  sheetTransition(render, { slide: !same, contentOnly, keepLeft: contentOnly });
 }
 
 const rerender = () => { const y = window.scrollY; render(); if (flowMode()) window.scrollTo(0, y); };

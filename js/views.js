@@ -7,7 +7,15 @@ import { paged, layoutPagers } from './pager.js';
 const hooks = { rerender: () => {}, play: () => {}, flip: (fn) => fn(), loaded: () => {} };
 export const setHooks = (o) => Object.assign(hooks, o);
 
-const mount = (...nodes) => { $('view').replaceChildren(...nodes.flat().filter(Boolean)); layoutPagers(); };
+let keptLeft = null;
+// Same channel, other tab: screens drawn until the next navigation reuse this very left pane (no redraw, no animation).
+export const keepLeftPane = (el) => { keptLeft = el; };
+const mount = (...nodes) => {
+  const v = $('view'); v.replaceChildren(...nodes.flat().filter(Boolean));
+  const nl = v.querySelector('.lpane');
+  if (keptLeft && nl && nl !== keptLeft) nl.replaceWith(keptLeft);
+  layoutPagers();
+};
 // Every page is a spread: a narrow left pane and a wider right pane (1 : 2). The right pane is a sheet that fades between pages.
 const spread = (left, right, cls = '') => h('div', { class: 'spread' + (cls ? ' ' + cls : '') }, h('aside', { class: 'lpane' }, ...[left].flat().filter(Boolean)), h('section', { class: 'rpane' }, ...[right].flat().filter(Boolean)));
 const pagedKey = (extra = '') => location.hash + '|' + extra + '|' + (S.mem.hideWatched ? 'hw' : '');
