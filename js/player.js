@@ -1,13 +1,12 @@
 // The locked-down player: YouTube's own player underneath, our own glass and controls on top.
 import { $, fmtTime, fmtLen, thumbUrl, title, blurb, brief, explain } from './ui.js';
 import { S, saveLocal, limitSecs, overLimit, closedState, settings, windNow, logShow } from './store.js';
-import { minutesToQuiet } from './rules.js';
 import { speak, supported as speechSupported, buildScript, briefDesc } from './narrator.js';
 
 let yt = null, ytReady = null, cur = null, onClose = () => {};
 let ticker = 0, lastSave = 0, uiTimer = 0, warned = false, state = -1, stall = 0, applied = false;
 let played = 0, counted = false, actEntry = null, quietNoted = false;
-let listening = false, headsNoted = false;
+let listening = false, headsNoted = false, warnRun = 0, warning = false, warnNarr = null;
 let introRun = 0, introActive = false, ready = false, started = false, closing = false, resumeAt = 0, narr = null, userMuted = false;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const RATES = [0.75, 1, 1.25, 1.5];
@@ -36,7 +35,7 @@ export const isOpen = () => !$('player').hidden;
 // opts.listen: sound only; the picture stays a still, so the child imagines it (story channels).
 export async function openPlayer(v, closeCb, opts = {}) {
   if (overLimit()) return closeCb('limit');
-  listening = !!opts.listen; headsNoted = false;
+  listening = !!opts.listen; headsNoted = false; stopWarn();
   cur = v; onClose = closeCb; warned = false; state = UNSTARTED; applied = false; ready = false; started = false; closing = false;
   played = 0; counted = false; actEntry = null; quietNoted = false;
   closeOpts(); syncOptsUI();
@@ -142,7 +141,7 @@ function endIntro(immediate) {
 export function closePlayer(reason = 'back') {
   const p = $('player');
   if (closing || p.hidden) return;
-  closing = true; introRun++; introActive = false;
+  closing = true; introRun++; introActive = false; stopWarn();
   if (narr) { narr.cancel(); narr = null; }
   clearInterval(ticker); clearTimeout(stall);
   try { if (yt && yt.stopVideo) yt.stopVideo(); } catch {}
@@ -162,7 +161,7 @@ function showToast(t) { const m = $('pmsg'); m.textContent = t; m.hidden = false
 function onState(e) {
   state = e.data;
   // Safety net: nothing may play while the title card is still being read.
-  if (state === PLAYING && (introActive || !started)) { try { yt.pauseVideo(); } catch {} return; }
+  if (state === PLAYING && (introActive || !started || warning)) { try { yt.pauseVideo(); } catch {} return; }
   const p = $('player'), playing = state === PLAYING || state === BUFFERING;
   p.classList.toggle('paused', !playing && state !== UNSTARTED);
   $('cPlay').textContent = playing ? '⏸' : '▶';
@@ -203,16 +202,39 @@ function tick() {
     if (actEntry) actEntry.secs = Math.round(played);
     if (Math.round(played * 2) % 20 === 0) applyVolumeCap();
     if (!quietNoted && closedState().reason === 'quiet') { quietNoted = true; showToast('Quiet time has started. This is the last show for now.'); }
-    const left = limitSecs() - S.mem.usage.secs, hu = settings().headsUp;
-    if (hu.on && !headsNoted) {    // a gentle heads-up before time runs out or quiet time starts
-      const st = settings(), d = new Date();
-      const q = st.quiet.on ? minutesToQuiet(d.getHours() * 60 + d.getMinutes(), st.quiet.ranges) : Infinity;
-      const n = Math.min(isFinite(left) ? Math.ceil(left / 60) : Infinity, q);
-      if (n > 0 && n <= hu.minutes) { headsNoted = warned = true; showToast(n <= 1 ? 'About one more minute, then the library rests.' : 'About ' + n + ' more minutes, then the library rests.'); }
-    }
+    const left = limitSecs() - S.mem.usage.secs;
+    maybeWarn(t, d);
     if (isFinite(left) && left <= 60 && left > 0 && !warned) { warned = true; showToast('One minute left today'); }
     if (left <= 0) { saveLocal(); closePlayer('limit'); }
   }
+}
+
+
+/* ---------- "N minutes left in the video": the screen goes black, a voice says it, then the show carries on ---------- */
+function maybeWarn(t, d) {
+  const hu = settings().headsUp, secs = hu.minutes * 60;
+  if (!hu.on || headsNoted || warning || introActive || !d || d < secs + 30) return;   // not for very short videos
+  if (d - t <= secs && d - t > 8) { headsNoted = true; announceLeft(hu.minutes); }
+}
+async function announceLeft(mins) {
+  const run = ++warnRun, el = $('warn');
+  warning = true;
+  const text = mins === 1 ? 'One minute left.' : mins + ' minutes left.';
+  $('warnText').textContent = text; el.hidden = false; void el.offsetWidth; el.classList.add('on');
+  try { yt.pauseVideo(); } catch {}
+  const n = S.mem.narration || {}, t0 = Date.now();
+  if (n.on !== false && speechSupported()) warnNarr = speak(text, { voiceName: n.voice, rate: n.rate || 0.9 });
+  const alive = () => run === warnRun && warning;
+  await sleep(900); if (!alive()) return;
+  while (alive() && (Date.now() - t0 < 4500 || (warnNarr && !warnNarr.finished))) await sleep(120);   // at least a few calm seconds, and until the words are said
+  if (!alive()) return;
+  el.classList.remove('on'); await sleep(reduced() ? 0 : 700); if (!alive()) return;
+  stopWarn(); try { yt.playVideo(); } catch {}
+}
+function stopWarn() {
+  warnRun++; warning = false;
+  if (warnNarr) { warnNarr.cancel(); warnNarr = null; }
+  const el = $('warn'); if (el) { el.classList.remove('on'); el.hidden = true; }
 }
 
 // Evening wind-down: the volume slider can't go above the cap.
@@ -225,7 +247,7 @@ export function applyVolumeCap() {
 // The remote's Back button: close the options panel first, otherwise leave the video.
 export function playerBack() { if (optsOpen()) { closeOpts(); return true; } if (!isOpen()) return false; closePlayer('back'); return true; }
 
-const toggle = () => { if (!yt) return; state === PLAYING || state === BUFFERING ? yt.pauseVideo() : yt.playVideo(); };
+const toggle = () => { if (!yt || warning) return; state === PLAYING || state === BUFFERING ? yt.pauseVideo() : yt.playVideo(); };
 const skip = (s) => { if (yt) yt.seekTo(Math.max(0, yt.getCurrentTime() + s), true); };
 function bumpUI() { const p = $('player'); p.classList.add('ui'); clearTimeout(uiTimer); if (!optsOpen()) uiTimer = setTimeout(() => p.classList.remove('ui'), 3000); }
 

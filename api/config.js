@@ -49,7 +49,7 @@ function cleanSettings(s) {
     books: { on: B(g('books').on, true) },
     prompts: { on: B(g('prompts').on, true), custom: lines(g('prompts').custom) },
     activities: { on: B(g('activities').on, true), custom: lines(g('activities').custom) },
-    headsUp: { on: B(g('headsUp').on, true), minutes: N(g('headsUp').minutes, 2, 1, 10) },
+    headsUp: { on: B(g('headsUp').on, true), minutes: N(g('headsUp').minutes, 2, 1, 3) },
     lastShow: { on: B(g('lastShow').on, true) },
     themeDays: { on: B(g('themeDays').on, true), days: weekdays(g('themeDays').days) },
   };

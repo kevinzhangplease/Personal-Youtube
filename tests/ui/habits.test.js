@@ -69,15 +69,41 @@ const { ok, done, get, put, reset, withSettings, open, deviceInit, openParent, h
 
   // ---- 6. theme days, the time-left circle and the heads-up
   const orig = await get();
-  await put((c) => { c.categories = [{ id: 'a', name: 'Stories' }, { id: 'b', name: 'Science' }]; c.channels[0].categoryId = 'a'; c.channels[1].categoryId = 'b'; c.dailyMinutes = 10; c.settings.themeDays = { on: true, days: {} }; c.settings.headsUp = { on: true, minutes: 2 }; });
+  await put((c) => { c.categories = [{ id: 'a', name: 'Stories' }, { id: 'b', name: 'Science' }]; c.channels[0].categoryId = 'a'; c.channels[1].categoryId = 'b'; c.dailyMinutes = 10; c.settings.themeDays = { on: true, days: {} }; });
   ({ p, ctx } = await open(b, { init: deviceInit({ usage: { secs: 9 * 60, shows: 0, extraMins: 0, extraShows: 0 } }) }));
   ok(/^Today is (stories|science) day\.$/.test(await p.textContent('.lpane .themeday')), 'Today names the theme: ' + await p.textContent('.lpane .themeday'));
   const pp = await p.locator('.lpane .pie').getAttribute('style');
   ok(pp === '--p:10', 'a circle shows the time left (' + pp + ')');
-  ok(await p.locator('.lpane .headsup').isVisible(), 'heads-up on Today: ' + await p.textContent('.lpane .headsup'));
   await ctx.close();
   await put((c) => { c.categories = orig.categories; c.channels = orig.channels; c.dailyMinutes = 0; });
   await reset();
+
+  // ---- 6b. near the end of a video: black screen, "2 minutes left", then the show carries on
+  await withSettings({ headsUp: { on: true, minutes: 2 } });
+  ({ p, ctx } = await open(b, { clock: true, speed: 20, dur: 400 }));
+  await p.locator('.row').first().click(); await p.waitForSelector('.spread.video'); await p.click('.spread.video .btn'); await p.waitForTimeout(800);
+  let shown = false;
+  for (let i = 0; i < 40 && !shown; i++) { await p.clock.runFor(2000); await p.waitForTimeout(80); shown = await p.locator('#warn.on').count() === 1; }
+  ok(shown && (await p.textContent('#warnText')) === '2 minutes left.', 'two minutes from the end: a black screen that says “2 minutes left.”');
+  ok(await p.evaluate(() => window.__fake.st !== 1), 'the video is paused while the screen is black');
+  let gone = false;
+  for (let i = 0; i < 30 && !gone; i++) { await p.clock.runFor(1000); await p.waitForTimeout(80); gone = await p.locator('#warn').isHidden(); }
+  ok(gone && await p.evaluate(() => window.__fake.st === 1), 'then it fades back and the video carries on');
+  const t1 = await p.evaluate(() => window.__fake.t); await p.clock.runFor(8000); await p.waitForTimeout(100);
+  ok(await p.evaluate((t) => window.__fake.t > t, t1) && await p.locator('#warn').isHidden(), 'and it only says it once');
+  await ctx.close(); await reset();
+  await withSettings({ headsUp: { on: true, minutes: 1 } });
+  ({ p, ctx } = await open(b, { clock: true, speed: 20, dur: 400 }));
+  await p.locator('.row').first().click(); await p.waitForSelector('.spread.video'); await p.click('.spread.video .btn'); await p.waitForTimeout(800);
+  shown = false; for (let i = 0; i < 40 && !shown; i++) { await p.clock.runFor(2000); await p.waitForTimeout(80); shown = await p.locator('#warn.on').count() === 1; }
+  ok(shown && (await p.textContent('#warnText')) === 'One minute left.', 'set to 1 minute: “One minute left.”');
+  await ctx.close(); await reset();
+  await withSettings({ headsUp: { on: false } });
+  ({ p, ctx } = await open(b, { clock: true, speed: 20, dur: 400 }));
+  await p.locator('.row').first().click(); await p.waitForSelector('.spread.video'); await p.click('.spread.video .btn'); await p.waitForTimeout(800);
+  for (let i = 0; i < 20; i++) { await p.clock.runFor(3000); await p.waitForTimeout(40); if (await p.locator('#warn.on').count()) break; }
+  ok(await p.locator('#warn.on').count() === 0, 'switched off: no warning');
+  await ctx.close(); await reset();
 
   // ---- 7. evening wind-down shows words only
   const now = new Date(), m = now.getHours() * 60 + now.getMinutes();

@@ -17,7 +17,7 @@ export const DEFAULTS = {
   books: { on: true },                       // "Find a book about this" on the end card
   prompts: { on: true, custom: {} },         // one open question on the end card (categoryId -> own lines)
   activities: { on: true, custom: {} },      // an off-screen idea during the break
-  headsUp: { on: true, minutes: 2 },         // a gentle warning before time runs out or quiet time starts
+  headsUp: { on: true, minutes: 2 },         // near the end of a video: black screen + "2 minutes left" (1, 2 or 3)
   lastShow: { on: true },                    // "This is your last show today", then the library closes for the day
   themeDays: { on: true, days: {} },         // weekday (0-6) -> categoryId, 'none', or '' for automatic
 };

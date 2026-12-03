@@ -92,15 +92,6 @@ function timePie() {
   if (share == null) return null;
   return h('div', { class: 'pie', role: 'img', 'aria-label': 'Time left today', style: '--p:' + Math.round(share * 100) });
 }
-// "Two minutes until the library rests" on the pages between shows.
-function headsUpLine() {
-  const st = settings(); if (!st.headsUp.on) return null;
-  const left = minutesLeft(), q = minsToQuietNow();
-  const n = Math.min(left == null ? Infinity : left, q);
-  if (!(n > 0 && n <= st.headsUp.minutes)) return null;
-  return h('p', { class: 'status headsup', text: (n <= 1 ? 'About one minute' : 'About ' + n + ' minutes') + ' until the library rests.' });
-}
-
 // Gentle status lines for the top of Today: minutes, shows (as dots) and when the library next rests.
 function statusLines() {
   const lines = [], left = minutesLeft(), st = settings();
@@ -129,7 +120,7 @@ export function renderToday() {
       h('p', { class: 'date', text: longDate() }),
       todaysTheme() ? h('p', { class: 'themeday', text: 'Today is ' + todaysTheme().name.toLowerCase() + ' day.' }) : null,
       h('div', { class: 'timeleft' }, timePie(), h('div', {}, ...statusLines().map((t) => h('p', { class: 'status', text: t })))),
-      headsUpLine()),
+      null),
     paged(blocks, { key: pagedKey('today'), label: 'Today’s shelf' })));
 }
 
@@ -369,7 +360,6 @@ export function renderVideo(id, plId = '') {
       h('div', { class: 'vstill' }, thumbImg(id, true)),
       tooLong ? h('p', { class: 'status', text: 'This one is longer than the time left today.' }) : left != null ? h('p', { class: 'status', text: 'About ' + left + (left === 1 ? ' minute' : ' minutes') + ' left today.' }) : null,
       usesShow ? h('p', { class: 'status', text: lastOne ? 'This will be your last show today.' : usesShow }) : null,
-      headsUpLine(),
       together ? h('p', { class: 'together', text: 'Watch this one with a grown-up.' }) : null,
       (actions.append(...act), actions)],
     [h('header', { class: 'rhead' },

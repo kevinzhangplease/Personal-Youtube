@@ -30,7 +30,7 @@ async function open(browser, o = {}) {
   const p = await ctx.newPage();
   p.on('pageerror', (e) => console.log('PAGEERROR', e.message));
   p.on('dialog', (d) => d.accept());
-  await p.route('https://www.youtube.com/iframe_api', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.__speed=${o.speed || 20};window.__err=0;` + fake }));
+  await p.route('https://www.youtube.com/iframe_api', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.__speed=${o.speed || 20};window.__dur=${o.dur || 60};window.__err=0;` + fake }));
   if (o.clock) await p.clock.install();
   await p.goto(BASE + (o.path || '/'));
   await p.waitForSelector(o.wait || '#view h1', { timeout: 30000 });

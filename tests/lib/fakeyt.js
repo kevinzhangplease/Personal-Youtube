@@ -1,5 +1,5 @@
 (() => {
-  const SPEED = window.__speed || 1, DUR = 60;
+  const SPEED = window.__speed || 1, DUR = window.__dur || 60;
   window.YT = { PlayerState: { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 }, Player: class {
     constructor(id, o) { this.o = o; this.t = 0; this.st = -1; this.vol = 100; this.muted = false; document.getElementById(id).innerHTML = '<div id="fakevideo" style="background:#235;width:100%;height:100%"></div>';
       setInterval(() => { if (this.st === 1) { this.t += 0.1 * SPEED; if (this.t >= DUR) { this.t = DUR; this.set(0); } } }, 100);

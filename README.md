@@ -32,7 +32,7 @@ A new library starts with **Calm setup** on: 3 shows a day, a 2-minute break aft
 - **Just listen** — on Story channels: sound only, the picture stays a soft still.
 - **A question at the end** and **Ideas for the break** — starter sets for each kind of category (stories, science, music, art, words, general), editable per category.
 - **“Find a book about this”** — after a show, a link that searches the North Vancouver District Public Library for the topic (only the topic words are sent).
-- **Heads-up** — a gentle note 2 minutes before time runs out or quiet time starts.
+- **“Minutes left” warning** — when a video has 3, 2 or 1 minute left (your choice), the screen goes black, a voice says how long is left, then the show carries on. Not used for very short videos.
 - **Last-show goodbye** — “This is your last show today” before it starts; afterwards the library closes like a book.
 - **Theme days** — a different category leads on Today each day (automatic, or chosen per weekday). Today also shows a shrinking circle for the time left.
 - **Watch together** — mark a video on its page (parent mode); it then says “Watch this one with a grown-up”.

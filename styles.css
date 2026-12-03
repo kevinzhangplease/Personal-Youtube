@@ -886,3 +886,9 @@ html[data-nothumbs] .lpane .vstill{display:none}
   #addForm input{flex:1 1 12rem;min-width:0}
   .sugitem{padding:var(--s2)}
 }
+
+/* "N minutes left": the screen goes black with the words, then fades back */
+#warn{position:absolute;inset:0;z-index:9;background:#0d0c0b;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity 700ms ease}
+#warn.on{opacity:1}
+#warnText{margin:0;color:#F3ECDF;font-family:var(--serif);font-size:clamp(2.2rem,1.4rem + 4vw,4.5rem);text-align:center;padding:0 var(--s4)}
+@media (prefers-reduced-motion: reduce){#warn{transition:none}}
