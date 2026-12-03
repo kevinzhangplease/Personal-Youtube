@@ -662,7 +662,7 @@ body{display:flex;flex-direction:column;min-height:0}
 .pg>.note{padding:0 var(--inset)}
 .pg>.shead{margin:0 var(--inset) calc(var(--s1) / -2);padding-left:0;padding-right:0}
 .dpara{margin:0;color:var(--muted);max-width:60ch}
-.pager{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:var(--s2);padding:var(--s1) 0 var(--s1);border-top:1px solid var(--line);margin-top:var(--s1);color:var(--muted);font-size:var(--step--1)}
+.pager{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:var(--s2);padding:var(--s1) 0 var(--s1);margin-top:var(--s1);color:var(--muted);font-size:var(--step--1)}
 .pager .turn{color:var(--accent);font-weight:600}
 .pager button:disabled{opacity:.35;cursor:default}
 .lpane .pager{font-size:.85rem}
