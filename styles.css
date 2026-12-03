@@ -676,7 +676,7 @@ body{display:flex;flex-direction:column;min-height:0}
 .vtab{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);text-align:left;border:1px solid transparent;background:none;color:var(--muted);padding:var(--s3) var(--inset);border-radius:var(--radius);font-size:1.1rem;font-family:var(--serif)}
 .vtab:hover{background:var(--surface);color:var(--ink)}
 .vtab[aria-selected=true]{background:var(--surface);color:var(--ink);border-color:var(--line);box-shadow:inset 3px 0 0 var(--accent),var(--lift)}
-.vtab .count{font-size:.85rem;color:var(--muted)}
+.vtab .count{font-size:1.05rem;color:var(--muted)}
 
 /* channel cards: two to a row, so each is half the width of the sheet */
 .card{display:flex;gap:var(--s2);align-items:flex-start;padding:var(--inset);min-width:0;min-height:10.5rem;max-height:10.5rem;overflow:hidden;text-decoration:none;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg);transition:background-color var(--t),border-color var(--t)}
@@ -746,7 +746,7 @@ html[data-nothumbs] .lpane .vstill{display:none}
 .ghost,.ghost-content{pointer-events:none}
 /* arriving: the sheet unfolds, the title fades in, the content unfolds, then items fade in one by one */
 /* the sheet itself stays put; only its contents animate */
-.ghost.rpane::before{display:none}
+.ghost.rpane::before,.ghost-content.rpane::before{display:none}
 .rpane.enter .rhead{animation:fadeIn 600ms ease-out calc(var(--d,0ms) + 450ms) both}
 .reveal .pgstage,.turning .pgstage{animation:expandDown 600ms ease-out calc(var(--d,0ms) + 100ms) both}
 .reveal .pager{animation:fadeIn 500ms ease-out calc(var(--d,0ms) + 500ms) both}

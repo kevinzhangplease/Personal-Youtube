@@ -1,6 +1,7 @@
 // The screens: Today, Library, Channel, Video, Bookmarks.
 import { $, h, ago, fmtLen, greeting, longDate, thumbImg, title, blurb, brief, explain, switchBtn } from './ui.js';
 import { S, channelById, categoryName, lengthOf, isDone, findVideo, loadPopular, loadPlaylists, loadPlaylistVideos, minutesLeft, saveLocal, save, allowed, settings, showsUsed, showsAllowed, quietStartsSoon } from './store.js';
+import { norm, fuzzyScore } from './fuzzy.js';
 import { dots, fmtClock, minutesToQuiet, parseHM } from './rules.js';
 import { paged, layoutPagers } from './pager.js';
 
@@ -247,7 +248,7 @@ function renderChannelPlaylists(c, head) {
   const here = location.hash;
   if (!S.playlists[c.id]) {
     loadPlaylists(c.id).then(() => { if (location.hash === here) hooks.loaded(); });
-    return mount(spread(channelsPane(c), [head, note('Getting the playlists…')]));
+    return mount(spread(channelsPane(c), [head]));
   }
   const pls = S.playlists[c.id];
   mount(spread(channelsPane(c), [head, paged([
@@ -262,7 +263,7 @@ export function renderPlaylist(chId, plId) {
   const here = location.hash;
   if (!S.playlists[chId] || !S.plVideos[plId]) {
     Promise.all([loadPlaylists(chId), loadPlaylistVideos(plId)]).then(() => { if (location.hash === here) hooks.loaded(); });
-    return mount(spread(channelsPane(c), [note('Getting the playlist…')]));
+    return mount(spread(channelsPane(c), []));
   }
   const p = S.playlists[chId].find((x) => x.id === plId) || { id: plId, title: 'Playlist', count: null, kind: 'playlist' };
   const vids = S.plVideos[plId].filter((x) => allowed({ ...x, ch: channelById(x.channelId) || c }) && !(S.mem.hideWatched && isDone(x.id)));
@@ -334,7 +335,6 @@ export function renderBookmarks() {
 }
 
 /* ---------- Search (only what is in your library) ---------- */
-const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function everyVideo() {
   const seen = new Map();
   const add = (x, ch, curated) => { if (!x || seen.has(x.id)) return; const v = { ...x, ch: ch || channelById(x.channelId) || null }; if (allowed(v, { curated })) seen.set(x.id, v); };
@@ -348,13 +348,19 @@ function everyVideo() {
 }
 
 export function runSearch(query) {
+  // Channels: forgiving (misspellings, swapped letters, plurals, run-together words), best matches first.
+  const channels = S.cfg.channels.map((c) => {
+    const name = fuzzyScore(query, title(c.title)), more = fuzzyScore(query, c.description + ' ' + categoryName(c));
+    return { c, score: name ? name + 1 : more ? more * 0.5 : 0 };
+  }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score).map((x) => x.c);
+  // Videos: exact words anywhere (title, channel, description), or a close spelling in the title or channel name.
   const tokens = norm(query).split(/\s+/).filter(Boolean);
-  const hit = (hay) => tokens.every((t) => hay.includes(t));
-  const channels = S.cfg.channels.filter((c) => hit(norm(title(c.title) + ' ' + c.description + ' ' + categoryName(c))));
+  const exact = (hay) => tokens.every((t) => hay.includes(t));
   const videos = everyVideo().map((v) => {
-    const t = norm(title(v.title)), ch = norm(title(v.ch ? v.ch.title : v.chTitle)), d = norm(explain(v.description));
-    if (!hit(t + ' ' + ch + ' ' + d)) return null;
-    return { v, score: tokens.every((x) => t.includes(x)) ? 3 : tokens.every((x) => (t + ' ' + ch).includes(x)) ? 2 : 1 };
+    const t = norm(title(v.title)), ch = norm(title(v.ch ? v.ch.title : v.chTitle));
+    if (exact(t + ' ' + ch + ' ' + norm(explain(v.description)))) return { v, score: tokens.every((x) => t.includes(x)) ? 3 : tokens.every((x) => (t + ' ' + ch).includes(x)) ? 2 : 1 };
+    const f = fuzzyScore(query, title(v.title) + ' ' + title(v.ch ? v.ch.title : v.chTitle));
+    return f ? { v, score: 0.5 + f / 10 } : null;
   }).filter(Boolean).sort((a, b) => b.score - a.score || byNewest(a.v, b.v)).map((x) => x.v);
   return { channels, videos };
 }

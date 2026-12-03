@@ -51,10 +51,12 @@ let lastName = route().name, lastArg = route().arg, navToken = 0;
 function sheetTransition(fn, { slide = false, contentOnly = false, keepLeft = false } = {}) {
   const v = $('view'), old = v.querySelector('.rpane'), live = !reduced() && !flowMode();
   let ghost = null;
-  const src = live && old ? (contentOnly ? old.querySelector(':scope > .paged') : old) : null;
+  const src = live && old ? old : null;
   if (src) {
     const r = src.getBoundingClientRect();
-    ghost = src.cloneNode(true); ghost.classList.add(contentOnly ? 'ghost-content' : 'ghost'); ghost.setAttribute('aria-hidden', 'true');
+    ghost = src.cloneNode(true); ghost.classList.add(contentOnly ? 'ghost-content' : 'ghost');
+    // content-only: the whole sheet is copied (so every row keeps the sheet's own styling and nothing shifts), but only the list is visible
+    if (contentOnly) for (const k of ghost.children) if (!k.classList.contains('paged')) k.style.visibility = 'hidden'; ghost.setAttribute('aria-hidden', 'true');
     // the copy is a still picture of the old page: strip any animation state it was caught in
     for (const e of [ghost, ...ghost.querySelectorAll('*')]) e.classList.remove('reveal', 'enter', 'turning');
     ghost.style.removeProperty('--d');
@@ -67,7 +69,7 @@ function sheetTransition(fn, { slide = false, contentOnly = false, keepLeft = fa
     let layer = document.getElementById('ghosts'); if (!layer) { layer = document.createElement('div'); layer.id = 'ghosts'; document.body.append(layer); }
     layer.append(ghost);
     const gone = () => ghost.remove();
-    ghost.animate([{ clipPath: 'inset(0 -40px -40px -40px)' }, { clipPath: 'inset(0 -40px 100% -40px)' }], { duration: contentOnly ? 450 : 650, easing: 'ease-in', fill: 'forwards' }).finished.then(gone, gone);
+    (contentOnly ? ghost.querySelector(':scope > .paged') || ghost : ghost).animate([{ clipPath: 'inset(0 -40px -40px -40px)' }, { clipPath: 'inset(0 -40px 100% -40px)' }], { duration: contentOnly ? 450 : 650, easing: 'ease-in', fill: 'forwards' }).finished.then(gone, gone);
     setTimeout(gone, 1500);
   }
   const nr = v.querySelector('.rpane');
