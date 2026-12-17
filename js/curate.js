@@ -1,4 +1,5 @@
 // Parent area: the Curate tab (review queue, picks, hidden videos) and the Activity diary.
+import { ask } from './dialog.js';
 import { $, h, ago, fmtLen, title, brief, explain, thumbFallback, switchBtn } from './ui.js';
 import { S, save, saveLocal, settings, needsReview, lengthOf } from './store.js';
 import { weekSummary } from './habits.js';
@@ -78,7 +79,7 @@ export function renderActivity() {
     h('p', { class: 'muted', text: 'A simple diary of what was watched on this device. It stays on this device and is never sent anywhere.' }),
     h('div', { class: 'row2' },
       switchBtn(rec, (v) => { S.mem.device.record = v; saveLocal(); renderActivity(); }, 'Diary: ' + (rec ? 'On' : 'Off')),
-      h('button', { class: 'quiet danger', onclick: () => { if (confirm('Clear the whole diary on this device?')) { S.mem.activity = []; saveLocal(); renderActivity(); } } }, 'Clear')));
+      h('button', { class: 'quiet danger', onclick: async () => { if (await ask({ title: 'Clear the diary?', text: 'This removes everything in the activity diary on this device. It can’t be undone.', buttons: [{ label: 'Cancel', value: false }, { label: 'Clear the diary', value: true, kind: 'primary' }] })) { S.mem.activity = []; saveLocal(); renderActivity(); } } }, 'Clear')));
   // The week at a glance, with two things to ask about
   const wk = weekSummary(S.mem.activity);
   if (wk.shows) {

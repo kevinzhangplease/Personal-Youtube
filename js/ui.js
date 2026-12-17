@@ -114,3 +114,16 @@ export function thumbImg(id, large) {
   }
   return img;
 }
+
+// A channel's picture. Asks for a small copy (lists show it at about 60px, not 900px), and if it still can't be
+// loaded, shows a soft tile with the channel's first letter instead of a broken-image icon.
+export const smallAvatar = (src) => String(src || '').replace(/=s\d+(?=-|$)/, '=s176');
+export function avatarImg(src, name, cls = 'avatar') {
+  const letter = () => h('div', { class: cls + ' blank', 'aria-hidden': 'true' }, h('span', { text: (title(name || '').match(/[A-Za-z0-9]/) || ['•'])[0].toUpperCase() }));
+  if (!src) return letter();
+  const img = h('img', { class: cls, src: smallAvatar(src), alt: '', loading: 'lazy', decoding: 'async' });
+  let tries = 0;
+  const swap = () => { if (img.isConnected) img.replaceWith(letter()); else if (++tries < 120) requestAnimationFrame(swap); };
+  img.addEventListener('error', swap);
+  return img;
+}

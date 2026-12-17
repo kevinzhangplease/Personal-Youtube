@@ -1,10 +1,12 @@
 // The screens: Today, Library, Channel, Video, Bookmarks.
-import { $, h, ago, fmtLen, greeting, longDate, thumbImg, title, blurb, brief, explain, switchBtn } from './ui.js';
+import { $, h, ago, fmtLen, greeting, longDate, thumbImg, title, blurb, brief, explain, switchBtn, avatarImg } from './ui.js';
 import { S, channelById, categoryName, lengthOf, isDone, findVideo, loadPopular, loadPlaylists, loadPlaylistVideos, minutesLeft, saveLocal, save, allowed, settings, showsUsed, showsAllowed, quietStartsSoon, limitSecs } from './store.js';
 import { norm, fuzzyScore } from './fuzzy.js';
 import { dots, fmtClock, minutesToQuiet, parseHM } from './rules.js';
 import { themeFor, timeShare } from './habits.js';
-import { paged, layoutPagers } from './pager.js';
+import { paged, layoutPagers, flowMode } from './pager.js';
+import { iconEl } from './icons.js';
+import { ask } from './dialog.js';
 
 const hooks = { rerender: () => {}, play: () => {}, flip: (fn) => fn(), loaded: () => {} };
 export const setHooks = (o) => Object.assign(hooks, o);
@@ -47,7 +49,7 @@ function videoRow(v, { channel = true, plId = '' } = {}) {
     h('div', { class: 'rthumb' }, thumbImg(v.id)),
     h('div', { class: 'rbody' },
       h('h3', { class: 'rtitle', text: title(v.title) }),
-      h('div', { class: 'rmeta' }, chName ? h('span', { class: 'chname', text: chName }) : null, rest ? (chName ? '· ' : '') + rest : null, statusTag(v.id)),
+      h('div', { class: 'rmeta dots' }, chName ? h('span', { class: 'chname', text: chName }) : null, rest ? h('span', { class: 'when', text: rest }) : null, statusTag(v.id)),
       explain(v.description) ? h('p', { class: 'rdesc', text: explain(v.description) }) : null));
 }
 
@@ -143,7 +145,7 @@ function channelCard(c) {
   const latest = feed.slice().sort(byNewest)[0];
   const line = fresh ? fresh + ' new this week' : latest ? 'Latest video ' + ago(latest.published) : 'No videos yet';
   return h('a', { class: 'card', href: '#/channel/' + c.id },
-    c.avatar ? h('img', { class: 'avatar', src: c.avatar, alt: '', loading: 'lazy' }) : h('div', { class: 'avatar blank' }),
+    avatarImg(c.avatar, c.title),
     h('div', { class: 'rbody' },
       h('h3', { class: 'rtitle', text: title(c.title) }),
       h('div', { class: 'rmeta', text: line }),
@@ -156,7 +158,7 @@ function channelRow(c) {
   const latest = feed.slice().sort(byNewest)[0];
   const line = fresh ? fresh + ' new this week' : latest ? 'Latest video ' + ago(latest.published) : 'No videos yet';
   return h('a', { class: 'row crow', href: '#/channel/' + c.id },
-    c.avatar ? h('img', { class: 'avatar', src: c.avatar, alt: '', loading: 'lazy' }) : h('div', { class: 'avatar blank' }),
+    avatarImg(c.avatar, c.title),
     h('div', { class: 'rbody' },
       h('h3', { class: 'rtitle', text: title(c.title) }),
       h('div', { class: 'rmeta', text: line }),
@@ -209,7 +211,7 @@ function channelsPane(c) {
   const g = groupOf(c) || { name: '', channels: [c] };
   libCat = g.id || libCat;
   const items = g.channels.map((x) => h('a', { class: 'chitem', href: '#/channel/' + x.id, 'aria-current': x === c ? 'page' : null },
-    x.avatar ? h('img', { class: 'avatar sm', src: x.avatar, alt: '', loading: 'lazy' }) : h('div', { class: 'avatar sm blank' }),
+    avatarImg(x.avatar, x.title, 'avatar sm'),
     h('span', { class: 'chn', text: title(x.title) })));
   return [
     h('a', { class: 'back', href: '#/library' }, '← Library'),
@@ -220,7 +222,7 @@ function channelsPane(c) {
 function channelHead(c, tab) {
   const tabs = [['videos', 'Videos', '#/channel/' + c.id], ['playlists', 'Playlists', '#/channel/' + c.id + '/playlists']];
   return h('header', { class: 'rhead' },
-    h('div', { class: 'chtitle' }, c.avatar ? h('img', { class: 'avatar big', src: c.avatar, alt: '' }) : null, h('h1', { text: title(c.title) })),
+    h('div', { class: 'chtitle' }, avatarImg(c.avatar, c.title, 'avatar big'), h('h1', { text: title(c.title) })),
     h('div', { class: 'rbar' }, h('nav', { class: 'ctabs', 'aria-label': 'Channel sections' }, ...tabs.map(([k, label, href]) => h('a', { href, 'aria-current': tab === k ? 'page' : null }, label)))));
 }
 
@@ -324,7 +326,7 @@ export function renderVideo(id, plId = '') {
       h('button', { class: 'quiet', onclick: () => hooks.rerender() }, 'Not yet'));
     actions.querySelector('.btn').focus();
   };
-  const act = [h('button', { class: 'btn', onclick: () => start({}) }, playLabel)];
+  const act = [h('button', { class: 'btn big', onclick: () => start({}) }, iconEl('play'), h('span', { text: playLabel }))];
   if (ch && ch.story) act.push(h('button', { class: 'quiet listen', title: 'Only the sound; the picture stays still, so you can imagine it', onclick: () => start({ listen: true }) }, '♪ Just listen'));
   if (S.pin) act.push(h('button', { class: 'quiet', onclick: async () => {
     const i = S.cfg.favourites.findIndex((f) => f.videoId === id);
@@ -348,23 +350,28 @@ export function renderVideo(id, plId = '') {
   } }, together ? 'Unmark “watch together”' : 'Mark “watch together”'));
   if (S.pin && st.hideVideo.on) {
     act.push(h('button', { class: 'quiet danger', onclick: async () => {
-      if (!confirm('Hide "' + title(v.title) + '" for good? You can bring it back in the parent area (Curate).')) return;
+      if (!await ask({ title: 'Hide this video?', text: '“' + title(v.title) + '” will be hidden from the kids. You can bring it back in the parent area, under Curate.', buttons: [{ label: 'Cancel', value: false }, { label: 'Hide it', value: true, kind: 'primary' }] })) return;
       S.cfg.hidden.push({ videoId: id, title: v.title });
       await save(); history.back();
     } }, 'Hide this video'));
   }
   const usesShow = st.shows.on && showsUsed() < showsAllowed() ? 'This will use 1 of today’s ' + showsAllowed() + ' shows.' : null;
   const paras = explain(v.description).split('\n').filter(Boolean);
+  // The picture itself is a big Play button too. On phones the title comes first, so you know what it is before pressing Play.
+  const head = h('header', { class: 'rhead vhead' },
+    h('h1', { text: title(v.title) }),
+    h('p', { class: 'rmeta dots' }, chName ? h('span', { class: 'chname', text: chName }) : null, rest ? h('span', { class: 'when', text: rest }) : null));
+  const still = h('button', { type: 'button', class: 'vstill vplay', 'aria-label': playLabel + ': ' + title(v.title), onclick: () => start({}) }, thumbImg(id, true), h('span', { class: 'vmark', 'aria-hidden': 'true' }, iconEl('play')));
+  const phone = flowMode();
   mount(spread(
     [h('a', { class: 'back', href: plId && v.ch ? '#/playlist/' + v.ch.id + '/' + plId : v.ch ? '#/channel/' + v.ch.id : '#/' }, '← ' + (plId ? 'Playlist' : v.ch ? title(v.ch.title) : 'Today')),
-      h('div', { class: 'vstill' }, thumbImg(id, true)),
-      tooLong ? h('p', { class: 'status', text: 'This one is longer than the time left today.' }) : left != null ? h('p', { class: 'status', text: 'About ' + left + (left === 1 ? ' minute' : ' minutes') + ' left today.' }) : null,
-      usesShow ? h('p', { class: 'status', text: lastOne ? 'This will be your last show today.' : usesShow }) : null,
+      phone ? head : null,
+      still,
+      (actions.append(...act), actions),
       together ? h('p', { class: 'together', text: 'Watch this one with a grown-up.' }) : null,
-      (actions.append(...act), actions)],
-    [h('header', { class: 'rhead' },
-        h('h1', { text: title(v.title) }),
-        h('p', { class: 'rmeta' }, chName ? h('span', { class: 'chname', text: chName }) : null, rest ? (chName ? '· ' : '') + rest : null)),
+      tooLong ? h('p', { class: 'status', text: 'This one is longer than the time left today.' }) : left != null ? h('p', { class: 'status', text: 'About ' + left + (left === 1 ? ' minute' : ' minutes') + ' left today.' }) : null,
+      usesShow ? h('p', { class: 'status', text: lastOne ? 'This will be your last show today.' : usesShow }) : null],
+    [phone ? null : head,
       paged(paras.length ? paras.map((p) => h('p', { class: 'dpara', text: p })) : [note('There is no description for this video.')], { key: pagedKey('v:' + id), pgClass: 'prose', label: 'Description' })], 'video'));
 }
 

@@ -12,6 +12,8 @@ import { THEMES } from './themes.js';
 import { flowMode } from './pager.js';
 import { initAppearance, isOpen as themeOpen, closePop } from './appearance.js';
 import { initParent, askPin, openManage, lockParent, setParentHooks } from './parent.js';
+import { setIcon } from './icons.js';
+import { ask, dialogOpen, closeDialog } from './dialog.js';
 
 /* ---------- theme + clock ---------- */
 function applyTheme() {
@@ -36,7 +38,8 @@ function render() {
     on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   });
   $('navBookmarks').hidden = !S.cfg.favourites.length;
-  const searchOn = settings().search.on; $('searchForm').hidden = !searchOn;
+  const searchOn = settings().search.on; $('searchForm').hidden = !searchOn; $('btnSearch').hidden = !searchOn;
+  setSearchOpen(name === 'search' || document.activeElement === $('searchQ'));
   if (name === 'search' && document.activeElement !== $('searchQ')) { try { $('searchQ').value = decodeURIComponent(arg); } catch {} } else if (name !== 'search' && document.activeElement !== $('searchQ')) $('searchQ').value = '';
   $('btnManage').hidden = !S.pin; $('btnLock').hidden = !!S.pin;
   ({ today: renderToday, library: renderLibrary, channel: () => renderChannel(arg, arg2 === 'playlists' ? 'playlists' : 'videos'), playlist: () => renderPlaylist(arg, arg2), video: () => renderVideo(arg, arg2), bookmarks: renderBookmarks, search: () => (searchOn ? renderSearch(arg) : renderToday()) }[name] || renderToday)();
@@ -111,12 +114,17 @@ function syncClosed() {
   if (s.closed) { const t = CLOSED_TEXT[s.reason](s); $('closedEyebrow').textContent = t.eyebrow; $('closedTitle').textContent = t.title; $('closedMsg').textContent = t.msg; }
   $('closed').hidden = !(s.closed && $('endcard').hidden && !isOpen());   // the end card and the break come first
 }
-$('tuParent').addEventListener('click', () => askPin(() => {
-  if (closedReason === 'minutes' && S.cfg.dailyMinutes > 0 && confirm('Give 15 more minutes today?\n\nOK = yes, 15 more minutes\nCancel = open parent settings instead')) {
-    S.mem.usage.extraMins = (S.mem.usage.extraMins || 0) + 15; saveLocal(); syncClosed();
-  } else if (closedReason === 'shows' && confirm('Allow one more show today?\n\nOK = yes, one more show\nCancel = open parent settings instead')) {
-    S.mem.usage.extraShows = (S.mem.usage.extraShows || 0) + 1; saveLocal(); syncClosed();
-  } else openManage();
+$('tuParent').addEventListener('click', () => askPin(async () => {
+  const minutes = closedReason === 'minutes' && S.cfg.dailyMinutes > 0, shows = closedReason === 'shows';
+  if (!minutes && !shows) return openManage();
+  const pick = await ask({
+    title: minutes ? 'Today’s time is used up' : 'Today’s shows are used up',
+    text: minutes ? 'You can give a little more time, or change the limits in the parent area.' : 'You can allow one more show, or change the limits in the parent area.',
+    buttons: [{ label: minutes ? 'Add 15 minutes' : 'Allow one more show', value: 'more', kind: 'primary' }, { label: 'Open parent settings', value: 'settings' }, { label: 'Cancel', value: null }] });
+  if (pick === 'more') {
+    if (minutes) S.mem.usage.extraMins = (S.mem.usage.extraMins || 0) + 15; else S.mem.usage.extraShows = (S.mem.usage.extraShows || 0) + 1;
+    saveLocal(); syncClosed();
+  } else if (pick === 'settings') openManage();
 }));
 
 /* ---------- playback, the end of a show, and the little break ---------- */
@@ -149,7 +157,7 @@ function runBreak() {
     } else { clearInterval(breakTimer); $('breakFill').style.width = '100%'; $('breakBox').hidden = true; $('endActions').hidden = false; $('endBack').focus(); }
   };
   step();
-  if (breakLeft() > 0) { $('breakSkip').hidden = false; breakTimer = setInterval(step, 1000); }
+  if (breakLeft() > 0) { holdReset(); holdLabel(); $('breakSkip').hidden = false; breakTimer = setInterval(step, 1000); }
 }
 
 // The end-of-show line is read aloud in the same voice as the title card (if narration is on).
@@ -181,7 +189,7 @@ function showEnd(vid) {
   $('breakMsg').textContent = st.activities.on ? pickFor(listFor(st.activities.custom, cat.id, cat.name, STARTER_ACTIVITIES), key + 'b') : 'A little break: stretch and sip some water.';
   $('endBack').textContent = closing ? 'Goodnight, library' : 'Back to today';
   if (closing) {
-    $('endNext').hidden = true; $('endHeading').textContent = 'The library is closing for today.';
+    $('endNext').hidden = true; setEndHeading('The library is closing for today.');
     S.mem.breakUntil = 0; saveLocal(); stopEndSpeech();
     $('endcard').hidden = false; runBreak(); return;
   }
@@ -194,18 +202,39 @@ function showEnd(vid) {
   }
   if (st.breaks.on) { S.mem.breakStart = Date.now(); S.mem.breakUntil = S.mem.breakStart + st.breaks.minutes * 60000; S.mem.breakScenes = pickScenes(); saveLocal(); }
   // With breaks on, the whole message is the big heading and is read aloud; with breaks off it is just "Well watched."
-  $('endHeading').textContent = st.breaks.on ? END_LINE : 'Well watched.';
+  setEndHeading(st.breaks.on ? END_LINE : 'Well watched.');
   $('endcard').hidden = false; runBreak();
   if (st.breaks.on) sayEnd(); else stopEndSpeech();
 }
+const setEndHeading = (t) => { $('endHeading').textContent = t; $('endHeading').classList.toggle('long', t.length > 40); };
 const closeEnd = () => { stopEndSpeech(); $('endcard').hidden = true; syncClosed(); };
 $('endBack').addEventListener('click', closeEnd);
 $('endNext').addEventListener('click', closeEnd);
-$('breakSkip').addEventListener('click', () => askPin(() => { S.mem.breakUntil = 0; saveLocal(); runBreak(); }));
+const skipBreak = () => askPin(() => { S.mem.breakUntil = 0; saveLocal(); runBreak(); });
+// Without a PIN, a child could skip the break with one tap, so the button has to be held for 3 seconds.
+const HOLD_MS = 3000;
+let holdT = 0, holdStart = 0, holdRaf = 0;
+const holdNeeded = () => !S.cfg.pinRequired;
+function holdLabel() { $('breakSkip').querySelector('.hold-lbl').textContent = holdNeeded() ? 'Hold to skip the break (parent)' : 'Skip break (parent)'; $('breakSkip').classList.toggle('hold', holdNeeded()); }
+function holdReset() { clearTimeout(holdT); cancelAnimationFrame(holdRaf); holdStart = 0; $('breakSkip').style.setProperty('--hold', '0'); $('breakSkip').classList.remove('holding'); }
+function holdBegin(e) {
+  if (!holdNeeded() || holdStart) return;
+  if (e) e.preventDefault();
+  holdStart = performance.now(); $('breakSkip').classList.add('holding');
+  const draw = () => { if (!holdStart) return; $('breakSkip').style.setProperty('--hold', String(Math.min(1, (performance.now() - holdStart) / HOLD_MS))); holdRaf = requestAnimationFrame(draw); };
+  draw();
+  holdT = setTimeout(() => { holdReset(); skipBreak(); }, HOLD_MS);
+}
+$('breakSkip').addEventListener('pointerdown', (e) => { if (e.button === 0) holdBegin(e); });
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('breakSkip').addEventListener(ev, () => { if (holdStart) holdReset(); });
+$('breakSkip').addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (holdNeeded()) holdBegin(); else if (!e.repeat) skipBreak(); } });
+$('breakSkip').addEventListener('keyup', (e) => { if ((e.key === ' ' || e.key === 'Enter') && holdStart) holdReset(); });
+$('breakSkip').addEventListener('click', (e) => { if (!holdNeeded() && e.detail !== 0) skipBreak(); });
+$('breakSkip').addEventListener('contextmenu', (e) => { if (holdStart) e.preventDefault(); });
 
 function play(v, plId = '', opts = {}) {
   stopEndSpeech();
-  if (breakLeft() > 0) { $('endHeading').textContent = END_LINE; $('endcard').hidden = false; runBreak(); return; }   // still on a break
+  if (breakLeft() > 0) { setEndHeading(END_LINE); $('endcard').hidden = false; runBreak(); return; }   // still on a break
   S.playCtx = plId;
   $('endcard').classList.remove('closing');
   openPlayer(v, (reason, vid) => {
@@ -216,6 +245,7 @@ function play(v, plId = '', opts = {}) {
 
 /* ---------- the remote's Back button (also used by the Android TV app) ---------- */
 window.tvBack = () => {
+  if (dialogOpen()) { closeDialog(); return true; }
   if (themeOpen()) { closePop(); return true; }
   if (!$('pinDlg').hidden) { $('pinCancel').click(); return true; }
   if (!$('parent').hidden) { $('pDone').click(); return true; }
@@ -227,6 +257,13 @@ window.tvBack = () => {
 document.addEventListener('keydown', (e) => { if (e.key === 'GoBack' || e.key === 'BrowserBack') { if (window.tvBack()) e.preventDefault(); } });
 
 /* ---------- search ---------- */
+// On phones the search is a magnifier that unfolds into the full box (on wider screens the box is always there).
+function setSearchOpen(on) { $('searchForm').classList.toggle('open', !!on); $('btnSearch').setAttribute('aria-expanded', String(!!on)); }
+$('btnSearch').addEventListener('click', () => {
+  if ($('searchForm').classList.contains('open') && !$('searchQ').value.trim()) { setSearchOpen(false); return; }   // tap again to fold it away
+  setSearchOpen(true); $('searchQ').focus();
+});
+$('searchQ').addEventListener('blur', () => setTimeout(() => { if (!$('searchQ').value.trim() && route().name !== 'search' && document.activeElement !== $('searchQ')) setSearchOpen(false); }, 150));
 let searchTimer = 0;
 function goSearch(value) {
   const q = value.trim();
@@ -241,12 +278,12 @@ $('searchQ').addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('s
 document.addEventListener('keydown', (e) => {   // "/" jumps to the search box
   if (e.key !== '/' || e.ctrlKey || e.metaKey || /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
   if (isOpen() || !$('parent').hidden || !$('pinDlg').hidden || $('searchForm').hidden) return;
-  e.preventDefault(); $('searchQ').focus();
+  e.preventDefault(); setSearchOpen(true); $('searchQ').focus();
 });
 
 /* ---------- keyboard: arrows move through the page, Esc goes back ---------- */
 document.addEventListener('keydown', (e) => {
-  if (isOpen() || themeOpen() || !$('pinDlg').hidden || !$('parent').hidden || !$('closed').hidden || !$('endcard').hidden) return;
+  if (dialogOpen() || isOpen() || themeOpen() || !$('pinDlg').hidden || !$('parent').hidden || !$('closed').hidden || !$('endcard').hidden) return;
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
     const els = [...document.querySelectorAll('#nav a, #topright button, #view a, #view button')].filter((el) => !el.hidden && el.offsetParent !== null);
@@ -268,9 +305,11 @@ function loadedReveal() {
 setHooks({ rerender, play, flip: (fn) => sheetTransition(fn, { contentOnly: true }), loaded: loadedReveal });
 setParentHooks({ changed: rerender, locked: rerender, theme: applyTheme });
 setSettingsHooks({ deviceChanged: () => { applyDeviceMode(); render(); }, settingsChanged: () => { applyTheme(); applyVolumeCap(); syncClosed(); } });
+setIcon($('btnLock'), 'lock'); setIcon($('btnSearch'), 'search');
 $('btnLock').addEventListener('click', () => askPin(openManage));
 $('btnManage').addEventListener('click', openManage);
 window.addEventListener('hashchange', turnPage);
+matchMedia('(max-width:820px), (max-height:520px)').addEventListener('change', () => { if (S.loaded) rerender(); });
 render();
 // Channel names, pictures and descriptions refresh themselves (checked on open, then every few hours).
 async function autoRefresh() {
@@ -279,7 +318,7 @@ async function autoRefresh() {
   try { const j = await api('/api/refresh', { method: 'POST' }); if (j.updated) { S.cfg = await api('/api/config'); rerender(); } } catch {}
 }
 let lastLoad = Date.now();
-loadAll().then(() => { lastLoad = Date.now(); applyTheme(); applyVolumeCap(); sheetTransition(render); autoRefresh(); if (breakLeft() > 0) { $('endHeading').textContent = END_LINE; $('endcard').hidden = false; runBreak(); } });
+loadAll().then(() => { lastLoad = Date.now(); applyTheme(); applyVolumeCap(); sheetTransition(render); autoRefresh(); if (breakLeft() > 0) { setEndHeading(END_LINE); $('endcard').hidden = false; runBreak(); } });
 
 // Coming back to the page after a while: fetch the latest list (switchable per device).
 function refreshOnReturn() {
