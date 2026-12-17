@@ -1,5 +1,5 @@
 // The December 2026 design review: picture fallbacks, video page, phone layout, icons, in-app questions with Undo,
-// timer face, search magnifier on phones, hold to skip the break, end-card heading.
+// timer face, search magnifier on phones, hold to skip the break, hold Parent on the resting screen, end-card heading.
 // Uses a stand-in channel feed (so it runs even when YouTube is slow), plus the stand-in player.
 const { chromium, devices } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -117,6 +117,26 @@ async function open(b, { phone = false, path: p = '/', dur = 60, init = '' } = {
   await p.mouse.down(); await p.waitForTimeout(3300); await p.mouse.up(); await p.waitForTimeout(500);
   ok(await p.locator('#breakBox').isHidden() && await p.locator('#endBack').isVisible(), 'holding for 3 seconds skips the break');
   await ctx.close();
+
+  // Quiet time: with the PIN off, the Parent button on the resting screen has to be held for 3 seconds
+  for (const phone of [false, true]) {
+    const tag = phone ? 'phone' : 'desktop';
+    await reset(); await withSettings({ quiet: { on: true, ranges: [{ from: '00:00', to: '23:59' }] } });
+    ({ p, ctx } = await open(b, { phone }));
+    ok(await p.locator('#closed').isVisible(), tag + ': quiet time shows the resting screen');
+    ok(await p.locator('#tuParent').isVisible() && (await p.textContent('#tuParent')).includes('Hold'), tag + ': no PIN: the resting screen offers a Parent button to hold');
+    await p.click('#tuParent'); await p.waitForTimeout(400);
+    ok(await p.locator('#parent').isHidden() && await p.locator('#closed').isVisible(), tag + ': a quick tap does not open parent settings');
+    const rb = await p.locator('#tuParent').boundingBox();
+    await p.mouse.move(rb.x + rb.width / 2, rb.y + rb.height / 2); await p.mouse.down(); await p.waitForTimeout(1000); await p.mouse.up(); await p.waitForTimeout(300);
+    ok(await p.locator('#parent').isHidden(), tag + ': letting go early cancels');
+    await p.mouse.down(); await p.waitForTimeout(3300); await p.mouse.up(); await p.waitForTimeout(600);
+    ok(await p.locator('#parent').isVisible() && await p.locator('#closed').isHidden(), tag + ': holding for 3 seconds opens parent settings');
+    if (!phone) await p.screenshot({ path: path.join(OUT, 'refine-rest-parent.png') });
+    await p.click('#pDone'); await p.waitForTimeout(800);
+    ok(await p.locator('#parent').isHidden() && await p.locator('#closed').isVisible(), tag + ': Done in parent settings brings the resting screen back');
+    await ctx.close();
+  }
 
   await reset();
   await b.close();

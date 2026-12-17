@@ -12,6 +12,7 @@ Live at the Vercel address for this project; the library (channels, categories, 
 - On a video's page, the picture itself is a Play button too. On phones the title comes first, then the picture and Play.
 - **Mistakes can be undone:** removing a channel or deleting a category happens at once, with an **Undo** note for a few seconds. Other questions (hide a video, clear the diary, more time on the resting screen) use the app's own panel, which works with a TV remote.
 - **Skipping a break** needs the PIN, or, while the PIN is switched off, holding the button for 3 seconds.
+- **During quiet hours or after the daily limit**, the resting screen has a **Parent** button. It needs the PIN, or, while the PIN is switched off, holding it for 3 seconds. Parent settings open on top; **Done** brings the resting screen back.
 - **Switches** (Settings and elsewhere) are green and slid right when ON, grey and slid left when OFF, with the word beside them.
 
 ## Layout: pages, not scrolling
