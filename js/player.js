@@ -2,6 +2,7 @@
 import { $, fmtTime, fmtLen, thumbUrl, title, blurb, brief, explain } from './ui.js';
 import { S, saveLocal, limitSecs, overLimit, closedState, settings, windNow, logShow } from './store.js';
 import { speak, supported as speechSupported, buildScript, briefDesc } from './narrator.js';
+import { setIcon } from './icons.js';
 
 let yt = null, ytReady = null, cur = null, onClose = () => {};
 let ticker = 0, lastSave = 0, uiTimer = 0, warned = false, state = -1, stall = 0, applied = false;
@@ -164,7 +165,7 @@ function onState(e) {
   if (state === PLAYING && (introActive || !started || warning)) { try { yt.pauseVideo(); } catch {} return; }
   const p = $('player'), playing = state === PLAYING || state === BUFFERING;
   p.classList.toggle('paused', !playing && state !== UNSTARTED);
-  $('cPlay').textContent = playing ? '⏸' : '▶';
+  setIcon($('cPlay'), playing ? 'pause' : 'play'); $('cPlay').setAttribute('aria-label', playing ? 'Pause' : 'Play');
   // Keep the video hidden unless it is really playing, so YouTube's own overlays never show.
   setCover(state !== PLAYING || listening, state === BUFFERING || state === UNSTARTED);
   if (state === PLAYING) {
@@ -289,7 +290,9 @@ function toggleCC() {
   showToast(S.mem.cc ? 'Captions on' : 'Captions off');
 }
 
+const muteIcon = (m) => { setIcon($('cMute'), m ? 'muted' : 'sound'); $('cMute').setAttribute('aria-label', m ? 'Sound off. Turn sound on' : 'Mute'); };
 export function initPlayerControls() {
+  setIcon($('cPlay'), 'pause'); setIcon($('coverPlay'), 'play'); setIcon($('cBack10'), 'back', '10'); setIcon($('cFwd10'), 'fwd', '10'); muteIcon(false); setIcon($('cFull'), 'full');
   $('introSkip').addEventListener('click', (e) => { e.stopPropagation(); endIntro(); });
   $('glass').addEventListener('click', () => { toggle(); bumpUI(); });
   $('coverPlay').addEventListener('click', () => { toggle(); bumpUI(); });
@@ -299,8 +302,8 @@ export function initPlayerControls() {
   $('cPlay').addEventListener('click', () => { toggle(); bumpUI(); });
   $('cBack10').addEventListener('click', () => { skip(-10); bumpUI(); });
   $('cFwd10').addEventListener('click', () => { skip(10); bumpUI(); });
-  $('cMute').addEventListener('click', () => { if (!yt) return; if (yt.isMuted()) { userMuted = false; yt.unMute(); $('cMute').textContent = '🔊'; } else { userMuted = true; yt.mute(); $('cMute').textContent = '🔇'; } });
-  $('cVol').addEventListener('input', (e) => { if (!yt) return; applyVolumeCap(); yt.setVolume(Math.min(+e.target.value, +$('cVol').max)); if (yt.isMuted()) { yt.unMute(); $('cMute').textContent = '🔊'; } });
+  $('cMute').addEventListener('click', () => { if (!yt) return; if (yt.isMuted()) { userMuted = false; yt.unMute(); muteIcon(false); } else { userMuted = true; yt.mute(); muteIcon(true); } });
+  $('cVol').addEventListener('input', (e) => { if (!yt) return; applyVolumeCap(); yt.setVolume(Math.min(+e.target.value, +$('cVol').max)); if (yt.isMuted()) { yt.unMute(); muteIcon(false); } });
   $('cFull').addEventListener('click', () => { document.fullscreenElement ? document.exitFullscreen() : $('player').requestFullscreen && $('player').requestFullscreen().catch(() => {}); });
   $('cCC').addEventListener('click', () => { toggleCC(); bumpUI(); });
   $('oCC').addEventListener('click', () => { toggleCC(); bumpUI(); });

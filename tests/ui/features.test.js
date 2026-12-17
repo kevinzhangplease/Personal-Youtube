@@ -64,7 +64,7 @@ const tz = (p) => p.evaluate(() => { const d = new Date(); return d.getHours() *
   ok((await p.locator('.shead:has-text("Picked for you")').count()) === 0, 'picks switched off: the section is gone');
   await withSettings({ picks: { on: true } });
   await p.goto(BASE + `/#/video/${first.id}`); await p.waitForSelector('.spread.video'); await openParent(p); await p.click('#pDone'); await p.waitForTimeout(300);
-  await p.click('.lpane button:has-text("Hide this video")'); await p.waitForTimeout(1200);
+  await p.click('.lpane button:has-text("Hide this video")'); await p.click('.dlg button:has-text("Hide it")'); await p.waitForTimeout(1200);
   c = await get(); ok(c.hidden.some((x) => x.videoId === first.id), 'Hide this video saves to the hidden list');
   await p.goto(BASE + `/#/channel/${BLUEY}`); await p.waitForTimeout(1200);
   ok(!(await p.locator('.rtitle').allTextContents()).some((t) => t.includes(first.title.slice(0, 12))), 'the hidden video is gone from the channel');
@@ -153,7 +153,7 @@ const tz = (p) => p.evaluate(() => { const d = new Date(); return d.getHours() *
   ({ p, ctx } = await open(b, { init: deviceInit({ activity: [{ id: 'a1', title: 'Rainy Day Songs', channel: 'Bluey', at: seed - 20e3, secs: 600 }, { id: 'a2', title: 'Counting to Ten', channel: 'SciShow Kids', at: seed - 36 * 3600e3, secs: 300 }] }) }));
   await openParent(p); await p.click('.ptabs button[data-pane=activity]'); await p.waitForTimeout(400);
   const act = await p.textContent('#activityRoot'); ok(act.includes('Rainy Day Songs') && act.includes('Today') && act.includes('Counting to Ten'), 'Activity tab lists shows by day');
-  await p.click('#activityRoot button:has-text("Clear")'); await p.waitForTimeout(300);
+  await p.click('#activityRoot button:has-text("Clear")'); await p.click('.dlg button:has-text("Clear the diary")'); await p.waitForTimeout(300);
   ok((await p.locator('#activityRoot .item').count()) === 0, 'Clear empties the diary');
   await ctx.close();
 
@@ -208,7 +208,7 @@ const tz = (p) => p.evaluate(() => { const d = new Date(); return d.getHours() *
   ok((await p.evaluate(() => document.documentElement.dataset.tv)) === '1', 'TV mode switch applies at once on this device');
   // channel review mode from the Library tab
   await p.click('.ptabs button[data-pane=library]'); await p.waitForTimeout(400);
-  await p.locator('select[aria-label="Review mode"]').first().selectOption('review'); await p.waitForTimeout(900);
+  await p.locator('select[aria-label="Review mode"]').first().selectOption('review'); await p.click('.dlg button:has-text("Approve what is there now")'); await p.waitForTimeout(900);
   c = await get(); ok(c.channels[0].mode === 'review' && c.approved.length > 0, 'setting a channel to Review first (and approving what is there now) is saved');
   await ctx.close(); await reset();
 

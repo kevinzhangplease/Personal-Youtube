@@ -1,9 +1,10 @@
 // Parent area: PIN, adding channels, categories, bookmarks, limits.
-import { $, h, thumbFallback, title, blurb, explain, switchBtn } from './ui.js';
+import { $, h, thumbFallback, title, blurb, explain, switchBtn, avatarImg } from './ui.js';
 import { S, api, save, loadFeeds, saveLocal, freshUsage } from './store.js';
 import { speak, supported, englishVoices, pickVoice } from './narrator.js';
 import { renderCurate, renderActivity } from './curate.js';
 import { renderSettingsExtra } from './settings-ui.js';
+import { ask, toast } from './dialog.js';
 
 let pinThen = null, pinMode = 'verify', idleTimer = 0;
 const cb = { changed: () => {}, locked: () => {}, theme: () => {} };
@@ -23,6 +24,7 @@ export function askPin(then) {
   $('keypad').hidden = !(document.documentElement.dataset.tv === '1' || matchMedia('(pointer: coarse)').matches);
   $('pinDlg').hidden = false; $('pin1').focus();
 }
+function shake() { const f = $('pinForm'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake'); setTimeout(() => f.classList.remove('shake'), 600); }
 export function lockParent() { S.pin = ''; $('parent').hidden = true; clearTimeout(idleTimer); cb.locked(); }
 function armIdle() { clearTimeout(idleTimer); if (S.pin) idleTimer = setTimeout(lockParent, 10 * 60 * 1000); }
 
@@ -74,7 +76,8 @@ function renderManage() {
     sel.value = c.mode === 'review' ? 'review' : 'auto';
     sel.addEventListener('change', async () => {
       c.mode = sel.value;
-      if (c.mode === 'review' && confirm('Approve everything on this channel right now?\n\nOK = approve what is there now (only new videos need review)\nCancel = review everything')) {
+      if (c.mode === 'review' && await ask({ title: 'Approve what is there now?', text: 'Approve the videos already on ' + title(c.title) + ', so only new ones wait for you? Or review every video, old and new?',
+        buttons: [{ label: 'Approve what is there now', value: true, kind: 'primary' }, { label: 'Review every video', value: false }] })) {
         for (const v of S.feeds[c.id] || []) if (!S.cfg.approved.includes(v.id)) S.cfg.approved.push(v.id);
       }
       await doSave(); renderManage();
@@ -83,10 +86,10 @@ function renderManage() {
   };
   for (const c of cfg.channels) {
     list.append(h('div', { class: 'item' },
-      c.avatar ? h('img', { src: c.avatar, alt: '' }) : null,
+      avatarImg(c.avatar, c.title, 'pav'),
       h('div', { class: 'name', text: title(c.title) }), catSelect(c), modeSelect(c),
       h('span', { title: 'Story channel: its videos get a “Just listen” button (sound only, the picture stays still)' }, switchBtn(!!c.story, (v) => { c.story = v; doSave().then(renderManage); }, 'Story')),
-      h('button', { class: 'quiet danger', onclick: () => { if (confirm('Remove ' + title(c.title) + '?')) { cfg.channels = cfg.channels.filter((x) => x !== c); delete S.feeds[c.id]; doSave().then(renderManage); } } }, 'Remove')));
+      h('button', { class: 'quiet danger', 'aria-label': 'Remove ' + title(c.title), onclick: () => removeChannel(c) }, 'Remove')));
   }
   const cl = $('catList'); cl.replaceChildren();
   cfg.categories.forEach((c, i) => {
@@ -95,7 +98,7 @@ function renderManage() {
     const mv = (d) => () => { const j = i + d; if (j < 0 || j >= cfg.categories.length) return; [cfg.categories[i], cfg.categories[j]] = [cfg.categories[j], cfg.categories[i]]; doSave().then(renderManage); };
     cl.append(h('div', { class: 'item' }, inp,
       h('button', { class: 'quiet', title: 'Move up', onclick: mv(-1) }, '↑'), h('button', { class: 'quiet', title: 'Move down', onclick: mv(1) }, '↓'),
-      h('button', { class: 'quiet danger', onclick: () => { if (confirm('Delete category "' + c.name + '"? Its channels stay, but become uncategorised.')) { cfg.categories.splice(i, 1); cfg.channels.forEach((x) => { if (x.categoryId === c.id) x.categoryId = ''; }); doSave().then(renderManage); } } }, 'Delete')));
+      h('button', { class: 'quiet danger', 'aria-label': 'Delete category ' + c.name, onclick: () => deleteCategory(c) }, 'Delete')));
   });
   if (!cfg.categories.length) cl.append(h('p', { class: 'muted' }, 'No categories yet (for example: Stories, Science, Music).'));
   const fl = $('favList'); fl.replaceChildren();
@@ -106,6 +109,28 @@ function renderManage() {
   }
   const used = Math.round(S.mem.usage.secs / 60);
   $('usage').textContent = 'Watched today on this device: ' + used + ' min' + (S.mem.usage.extraMins ? ' (+' + S.mem.usage.extraMins + ' min bonus granted)' : '') + '.';
+}
+
+// Removing is immediate and saved; a note with Undo puts it back exactly where it was.
+function removeChannel(c) {
+  const cfg = S.cfg, at = cfg.channels.indexOf(c); if (at < 0) return;
+  const feed = S.feeds[c.id];
+  cfg.channels.splice(at, 1); delete S.feeds[c.id]; doSave().then(renderManage);
+  toast('Removed ' + title(c.title) + '.', { undo: () => {
+    if (cfg.channels.some((x) => x.id === c.id)) return;
+    cfg.channels.splice(Math.min(at, cfg.channels.length), 0, c); if (feed) S.feeds[c.id] = feed;
+    doSave().then(renderManage); setSaved('Put back ' + title(c.title) + ' ✓');
+  } });
+}
+function deleteCategory(c) {
+  const cfg = S.cfg, at = cfg.categories.indexOf(c); if (at < 0) return;
+  const members = cfg.channels.filter((x) => x.categoryId === c.id);
+  cfg.categories.splice(at, 1); members.forEach((x) => { x.categoryId = ''; }); doSave().then(renderManage);
+  toast('Deleted the category “' + c.name + '”. Its channels are still here, without a category.', { undo: () => {
+    if (cfg.categories.some((x) => x.id === c.id)) return;
+    cfg.categories.splice(Math.min(at, cfg.categories.length), 0, c); members.forEach((x) => { if (!x.categoryId) x.categoryId = c.id; });
+    doSave().then(renderManage); setSaved('Put back “' + c.name + '” ✓');
+  } });
 }
 
 export function initParent() {
@@ -125,8 +150,8 @@ export function initParent() {
     const p1 = $('pin1').value, err = $('pinErr'); err.textContent = '';
     try {
       if (pinMode === 'setup') {
-        if (!/^\d{4,8}$/.test(p1)) return void (err.textContent = 'Use 4 to 8 digits.');
-        if (p1 !== $('pin2').value) return void (err.textContent = "The PINs don't match.");
+        if (!/^\d{4,8}$/.test(p1)) { shake(); return void (err.textContent = 'Use 4 to 8 digits.'); }
+        if (p1 !== $('pin2').value) { shake(); return void (err.textContent = "The PINs don't match."); }
         await api('/api/config?action=setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: p1 }) });
         S.cfg.hasPin = true;
       } else {
@@ -134,7 +159,7 @@ export function initParent() {
       }
       S.pin = p1; $('pinDlg').hidden = true; armIdle(); cb.changed();
       const f = pinThen; pinThen = null; if (f) f();
-    } catch (ex) { err.textContent = ex.status === 401 ? 'Wrong PIN.' : ex.message; $('pin1').select(); }
+    } catch (ex) { err.textContent = ex.status === 401 ? 'Wrong PIN. Try again.' : ex.message; $('pin1').select(); shake(); }
   });
   ['mousemove', 'keydown', 'click', 'touchstart'].forEach((ev) => document.addEventListener(ev, () => { if (S.pin) armIdle(); }, { passive: true }));
 
@@ -159,13 +184,14 @@ export function initParent() {
       const sel = h('select', { 'aria-label': 'Category' }, h('option', { value: '' }, '(no category)'), ...cfg.categories.map((k) => h('option', { value: k.id }, k.name)), h('option', { value: '__new' }, '+ New category…'));
       if (cfg.categories.length) sel.value = cfg.categories[0].id;
       out.replaceChildren(h('div', { class: 'result' },
-        h('div', { class: 'item' }, r.avatar ? h('img', { src: r.avatar, alt: '' }) : null, h('div', { class: 'name', text: title(r.title) })),
+        h('div', { class: 'item' }, avatarImg(r.avatar, r.title, 'pav'), h('div', { class: 'name', text: title(r.title) })),
         explain(r.description) ? h('p', { class: 'muted', text: explain(r.description) }) : null,
         h('div', { class: 'row2' }, h('span', {}, 'Category:'), sel,
           h('button', { class: 'btn', onclick: async () => {
             let catId = sel.value;
             if (catId === '__new') {
-              const name = (prompt('Name for the new category?') || '').trim(); if (!name) return;
+              const r2 = await ask({ title: 'New category', input: { placeholder: 'For example: Stories, Science, Music', maxlength: 40 }, buttons: [{ label: 'Cancel', value: null }, { label: 'Add category', value: 'ok', kind: 'primary', submit: true }] });
+              const name = r2 && r2.text; if (!name) return;
               catId = 'c' + Math.random().toString(36).slice(2, 8); cfg.categories.push({ id: catId, name });
             }
             cfg.channels.push({ id: r.channelId, title: r.title, avatar: r.avatar, description: r.description || '', categoryId: catId, checkedAt: Date.now() });
@@ -186,7 +212,7 @@ export function initParent() {
     sugItems = list; sugAt = -1;
     const already = new Set(S.cfg.channels.map((c) => c.id));
     sug.replaceChildren(...list.map((c) => h('button', { type: 'button', class: 'sugitem', role: 'option', 'aria-selected': 'false', onclick: () => pick(c) },
-      c.avatar ? h('img', { src: c.avatar, alt: '' }) : h('span', { class: 'sq' }),
+      avatarImg(c.avatar, c.title, 'sugav'),
       h('span', { class: 'sugtext' }, h('strong', { text: c.title }), h('small', { text: [c.handle, c.subscribers && c.subscribers + ' subscribers', already.has(c.channelId) && 'already added'].filter(Boolean).join(' · ') }), c.description ? h('small', { class: 'sugdesc', text: c.description }) : null))));
     sug.hidden = !list.length; $('addQ').setAttribute('aria-expanded', list.length ? 'true' : 'false');
   }

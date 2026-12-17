@@ -892,3 +892,135 @@ html[data-nothumbs] .lpane .vstill{display:none}
 #warn.on{opacity:1}
 #warnText{margin:0;color:#F3ECDF;font-family:var(--serif);font-size:clamp(2.2rem,1.4rem + 4vw,4.5rem);text-align:center;padding:0 var(--s4)}
 @media (prefers-reduced-motion: reduce){#warn{transition:none}}
+
+/* =====================================================================
+   UI review refinements (December 2026). Everything below only adds to or fine-tunes the rules above.
+   ===================================================================== */
+
+/* 1. channel pictures that can't load: a soft tile with the first letter */
+.avatar.blank,.pav.blank,.sugav.blank{display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-family:var(--serif);font-weight:600;line-height:1;text-shadow:none}
+.avatar.blank{font-size:1.6rem}.avatar.sm.blank{font-size:1rem}.avatar.big.blank{font-size:1.5rem}
+.pav{width:2.8rem;height:2.8rem;border-radius:var(--radius);object-fit:cover;flex-shrink:0;box-shadow:var(--lift)}
+.pav.blank{font-size:1.2rem}
+.sugav{flex:none;width:2.6rem;height:2.6rem;border-radius:50%;object-fit:cover;background:var(--line)}
+.sugav.blank{font-size:1.1rem}
+
+/* drawn icons */
+.ic{display:block;width:1.25em;height:1.25em;flex:none}
+.icw{display:inline-flex}
+#btnLock,#btnSearch{display:inline-grid;place-items:center}
+#btnLock .ic,#btnSearch .ic{width:1.15rem;height:1.15rem}
+#btnSearch{display:none}
+
+/* 7. player buttons: one icon style */
+#row button,#coverPlay{display:inline-flex;align-items:center;justify-content:center;gap:.35rem}
+#row button .ic{width:1.3rem;height:1.3rem}
+#row #cPlay .ic{width:1.5rem;height:1.5rem}
+#row .ic-txt{font-size:.95rem;font-variant-numeric:lining-nums tabular-nums}
+#coverPlay{padding-left:0}
+#coverPlay .ic{width:3rem;height:3rem;margin-left:.35rem}
+
+/* 2. video page: the picture is a big Play button too, and the Play button is bigger */
+.vplay{display:block;width:100%;padding:0;border:0;margin:0;cursor:pointer;font:inherit;color:inherit;background:var(--line)}
+.vmark{position:absolute;left:50%;top:50%;width:5rem;height:5rem;margin:-2.5rem 0 0 -2.5rem;border-radius:50%;display:grid;place-items:center;background:rgba(255,251,242,.94);color:var(--accent);box-shadow:0 2px 4px rgba(0,0,0,.25),0 8px 24px rgba(0,0,0,.35);transition:transform var(--t),background-color var(--t),color var(--t);z-index:1}
+.vmark .ic{width:2.3rem;height:2.3rem;margin-left:.3rem}
+.vplay:hover .vmark,.vplay:focus-visible .vmark{transform:scale(1.08);background:var(--accent);color:var(--accent-ink)}
+.vplay:focus-visible{outline-offset:4px}
+.vplay:active .vmark{transform:scale(.97)}
+.btn.big{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;font-size:1.25rem;padding:.85rem 2.2rem .85rem 1.8rem;min-height:3.2rem}
+.btn.big .ic{width:1.15em;height:1.15em}
+.lpane .vhead{padding:0;margin:0}
+.lpane .vhead h1{font-size:clamp(1.45rem,1.1rem + 2vw,2rem);margin:0 0 var(--s0)}
+@media (max-width:820px),(max-height:520px){
+  .spread.video .actions .btn.big{flex:1 1 100%}
+}
+
+/* 3. meta lines: the dot between items is drawn here, and a dot that would start a new line is clipped away */
+.rmeta.dots{display:flex;flex-wrap:wrap;align-items:center;column-gap:0;row-gap:.15rem;margin-left:-1em;clip-path:inset(-.6em 0 -.6em 1em)}
+.rmeta.dots>*::before{content:"·";display:inline-block;width:1em;text-align:center;color:var(--muted);font-weight:400}
+.rmeta.dots>.tag{margin-left:1em}
+.rmeta.dots>.tag::before{content:none}
+.rmeta.dots>.chname{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rmeta.dots>.when{white-space:nowrap}
+.rhead .rmeta.dots{margin-left:-1em}
+
+/* 10. time left: a timer face — ticks on a light ring, and a coloured part in the middle that shrinks */
+.pie{position:relative;width:3.2rem;height:3.2rem;border-radius:50%;background:radial-gradient(circle closest-side,transparent 0 64%,var(--surface) 65%),conic-gradient(var(--accent) calc(var(--p) * 1%),var(--line) 0);box-shadow:0 0 0 1.5px var(--muted),var(--lift)}
+.pie::before{content:"";position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(from -1.5deg,var(--muted) 0 3deg,transparent 3deg 30deg);-webkit-mask:radial-gradient(circle closest-side,transparent 72%,#000 73% 92%,transparent 93%);mask:radial-gradient(circle closest-side,transparent 72%,#000 73% 92%,transparent 93%)}
+@media (max-width:820px){.pie{width:2.8rem;height:2.8rem;margin-top:.1rem}}
+
+/* 11. library cards: no forced empty space at the bottom */
+.card{min-height:0}
+
+/* 9. parent area: Remove no longer pokes past the right edge; compact channel rows on phones */
+.item>.quiet:last-child{margin-right:0}
+@media (max-width:820px){
+  #chList .item{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2)}
+  #chList .item>.name{flex:1 1 calc(100% - 4.5rem);min-width:0}
+  #chList .item>select{flex:1 1 8rem;min-width:0}
+  #chList .item>span{flex:0 0 auto}
+  #chList .item>.danger{margin-left:auto;font-size:.9rem}
+}
+
+/* 4 + 5. phones: the channels of a category wrap as chips; category tabs are matching pills */
+@media (max-width:820px){
+  .lpane .pg.chlist{flex-wrap:wrap;overflow:visible;padding:.2rem 0}
+  .lpane .chitem{flex:0 1 auto;max-width:100%;border-color:var(--line);background:var(--surface);min-height:44px}
+  .lpane .chitem .chn{max-width:15rem}
+  .vtabs{flex-direction:row;flex-wrap:wrap;gap:var(--s1)}
+  .vtab{flex:0 0 auto;gap:.6rem;padding:.5rem 1rem;min-height:44px;border-color:var(--line);background:var(--surface);color:var(--ink);box-shadow:none}
+  .vtab[aria-selected=true]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+  .vtab .count{font-size:.85rem;color:var(--muted);background:var(--bg);border-radius:1rem;padding:0 .5rem;min-width:1.6rem;text-align:center}
+}
+
+/* 6. touch screens and phones: everything tappable is at least 44px */
+@media (max-width:820px),(pointer:coarse){
+  #nav a{display:inline-flex;align-items:center;min-height:44px}
+  #topright .quiet{min-width:44px;min-height:44px}
+  .sortlinks button,.ltoggle{min-height:44px}
+  .back{display:inline-flex;align-items:center;min-height:44px}
+  .pager button{min-height:44px}
+  .toast button{min-width:44px;min-height:44px}
+}
+
+/* 12. phones: the search is a magnifier that unfolds into the full box */
+@media (max-width:760px){
+  .brand{margin-right:0;font-size:1.1rem;gap:.45rem}
+  .brand .mark{width:1.5rem;height:1.5rem}
+  #topright{gap:.3rem;margin-right:0}
+  #topright .quiet{width:44px;height:44px;padding:0;display:inline-grid;place-items:center}
+  #btnSearch{display:inline-grid}
+  .search:not(.open){display:none}
+  .search.open{animation:unfold 280ms ease-out both}
+  #btnSearch[aria-expanded=true]{color:var(--ink);box-shadow:inset 0 1px 3px rgba(var(--shadow-rgb),.3)}
+}
+@keyframes unfold{from{clip-path:inset(0 0 0 100%);opacity:.4}to{clip-path:inset(0 0 0 0);opacity:1}}
+
+/* 8. the app's own question panel and the note with Undo */
+.dlg-wrap{z-index:90;padding:var(--s3)}
+.dlg{width:min(92vw,34rem);align-items:stretch;text-align:left;gap:var(--s2)}
+.dlg h2{font-size:var(--step-1);margin:0}
+.dlg p{margin:0;max-width:none}
+.dlg-field{width:100%}
+.dlg-btns{justify-content:flex-end;flex-wrap:wrap;gap:var(--s1);margin-top:var(--s1)}
+#toasts{position:fixed;left:50%;bottom:var(--s3);transform:translateX(-50%);z-index:95;display:flex;flex-direction:column;align-items:center;gap:var(--s1);pointer-events:none;width:max-content;max-width:92vw}
+.toast{pointer-events:auto;display:flex;align-items:center;gap:var(--s1);background:var(--ink);color:var(--bg);padding:.5rem .5rem .5rem 1.1rem;border-radius:var(--radius);box-shadow:0 8px 24px -6px rgba(var(--shadow-rgb),.55);font-size:.95rem;animation:rise 300ms ease-out both;transition:opacity 250ms ease,transform 250ms ease}
+.toast.out{opacity:0;transform:translateY(8px)}
+.toast button{border:0;background:none;color:var(--bg);font:inherit;border-radius:var(--radius);padding:.35rem .7rem;cursor:pointer}
+.toast-undo{font-weight:700;text-decoration:underline;text-underline-offset:.2em}
+.toast-x{font-size:1.2rem;line-height:1;opacity:.75}
+.toast button:hover{background:rgba(127,127,127,.25)}
+.toast button:focus-visible{outline-color:var(--bg)}
+
+/* 13. skip the break: held, not tapped (while there is no PIN); it fills up as it is held */
+.hold{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.hold-fill{position:absolute;inset:0;background:var(--accent-soft);transform-origin:left center;transform:scaleX(var(--hold,0));pointer-events:none;border-radius:inherit}
+.hold-lbl{position:relative}
+#breakSkip:not(.hold) .hold-fill{display:none}
+
+/* 14. wrong PIN: the box gives a small shake */
+#pinForm.shake input:not([hidden]){animation:shake 450ms ease-in-out}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+
+/* 15. end card: the long message is calmer in size, so the break is the focus */
+#endHeading.long{font-size:clamp(1.7rem,1.2rem + 1.8vw,2.7rem);line-height:1.25}

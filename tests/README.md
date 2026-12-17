@@ -26,6 +26,7 @@ a summary. A full run takes about ten minutes (the narration and title-card test
 | `ui/playlists.test.js` | Channel playlists and playlist pages |
 | `ui/alignment.test.js` | One left edge, equal padding and gaps on every page and screen size |
 | `ui/widescreen.test.js` | Full-width layout, appearance picker |
+| `ui/refinements.test.js` | Design review fixes: picture fallbacks, video page, phone layout, icons, in-app questions and Undo, timer face, search magnifier, hold to skip the break (uses a stand-in feed) |
 
 Screenshots from the runs go to `tests/out/` (not saved in git).
 `tests/` is excluded from the website deployment (`.vercelignore`).

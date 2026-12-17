@@ -5,10 +5,13 @@ Live at the Vercel address for this project; the library (channels, categories, 
 
 ## Using it
 - Open the site on the laptop plugged into the TV and press **F11** for full screen.
-- Tap 🔒 (top right) to open the **parent area**. (A PIN can be switched on later; see "PIN" below.)
+- Tap the lock (top right) to open the **parent area**. (A PIN can be switched on later; see "PIN" below.)
 - Pick a video, read about it, press **Play**. A title card reads the title, channel and description aloud first; when the show ends (and Breaks are on) the big heading says, and the TV reads aloud in the same voice, “Well watched. Now everyone go take a break. The TV commands you to!” With Breaks off it just says “Well watched.”
 - The **Aa** button (top right) changes the look: Paper, Sage, Sky, Evening, Midnight, or Automatic.
-- The **search box** at the top looks through the channels and videos in your library (never all of YouTube). Press `/` to jump to it. It can be switched off in Settings.
+- The **search box** at the top looks through the channels and videos in your library (never all of YouTube). Press `/` to jump to it. On phones it is a magnifier that unfolds into the box. It can be switched off in Settings.
+- On a video's page, the picture itself is a Play button too. On phones the title comes first, then the picture and Play.
+- **Mistakes can be undone:** removing a channel or deleting a category happens at once, with an **Undo** note for a few seconds. Other questions (hide a video, clear the diary, more time on the resting screen) use the app's own panel, which works with a TV remote.
+- **Skipping a break** needs the PIN, or, while the PIN is switched off, holding the button for 3 seconds.
 - **Switches** (Settings and elsewhere) are green and slid right when ON, grey and slid left when OFF, with the word beside them.
 
 ## Layout: pages, not scrolling
