@@ -108,15 +108,16 @@ const CLOSED_TEXT = {
 };
 let closedReason = '';
 function syncClosed() {
-  $('tuParent').hidden = !S.cfg.pinRequired;   // without a PIN, kids could use it to skip the limit
+  restHold.label();   // without a PIN it has to be held, so a child can't use it to skip the limit
   const s = S.loaded ? closedState() : { closed: false };
   closedReason = s.closed ? s.reason : '';
   if (s.closed) { const t = CLOSED_TEXT[s.reason](s); $('closedEyebrow').textContent = t.eyebrow; $('closedTitle').textContent = t.title; $('closedMsg').textContent = t.msg; }
-  $('closed').hidden = !(s.closed && $('endcard').hidden && !isOpen());   // the end card and the break come first
+  $('closed').hidden = !(s.closed && $('endcard').hidden && !isOpen() && $('parent').hidden);   // the end card, the break and the parent area come first
 }
-$('tuParent').addEventListener('click', () => askPin(async () => {
+const manageFromRest = () => { openManage(); syncClosed(); };   // the resting screen steps aside while the parent area is open
+const openFromRest = () => askPin(async () => {
   const minutes = closedReason === 'minutes' && S.cfg.dailyMinutes > 0, shows = closedReason === 'shows';
-  if (!minutes && !shows) return openManage();
+  if (!minutes && !shows) return manageFromRest();
   const pick = await ask({
     title: minutes ? 'Today’s time is used up' : 'Today’s shows are used up',
     text: minutes ? 'You can give a little more time, or change the limits in the parent area.' : 'You can allow one more show, or change the limits in the parent area.',
@@ -124,8 +125,8 @@ $('tuParent').addEventListener('click', () => askPin(async () => {
   if (pick === 'more') {
     if (minutes) S.mem.usage.extraMins = (S.mem.usage.extraMins || 0) + 15; else S.mem.usage.extraShows = (S.mem.usage.extraShows || 0) + 1;
     saveLocal(); syncClosed();
-  } else if (pick === 'settings') openManage();
-}));
+  } else if (pick === 'settings') manageFromRest();
+});
 
 /* ---------- playback, the end of a show, and the little break ---------- */
 const fmtMS = (ms) => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -211,26 +212,33 @@ const closeEnd = () => { stopEndSpeech(); $('endcard').hidden = true; syncClosed
 $('endBack').addEventListener('click', closeEnd);
 $('endNext').addEventListener('click', closeEnd);
 const skipBreak = () => askPin(() => { S.mem.breakUntil = 0; saveLocal(); runBreak(); });
-// Without a PIN, a child could skip the break with one tap, so the button has to be held for 3 seconds.
+// Without a PIN, a child could get past a parent-only button with one tap, so it has to be held for 3 seconds.
+// Used by "Skip break" on the end card and "Parent" on the resting screen.
 const HOLD_MS = 3000;
-let holdT = 0, holdStart = 0, holdRaf = 0;
 const holdNeeded = () => !S.cfg.pinRequired;
-function holdLabel() { $('breakSkip').querySelector('.hold-lbl').textContent = holdNeeded() ? 'Hold to skip the break (parent)' : 'Skip break (parent)'; $('breakSkip').classList.toggle('hold', holdNeeded()); }
-function holdReset() { clearTimeout(holdT); cancelAnimationFrame(holdRaf); holdStart = 0; $('breakSkip').style.setProperty('--hold', '0'); $('breakSkip').classList.remove('holding'); }
-function holdBegin(e) {
-  if (!holdNeeded() || holdStart) return;
-  if (e) e.preventDefault();
-  holdStart = performance.now(); $('breakSkip').classList.add('holding');
-  const draw = () => { if (!holdStart) return; $('breakSkip').style.setProperty('--hold', String(Math.min(1, (performance.now() - holdStart) / HOLD_MS))); holdRaf = requestAnimationFrame(draw); };
-  draw();
-  holdT = setTimeout(() => { holdReset(); skipBreak(); }, HOLD_MS);
+function holdButton(btn, action, labels) {
+  let t = 0, start = 0, raf = 0;
+  const reset = () => { clearTimeout(t); cancelAnimationFrame(raf); start = 0; btn.style.setProperty('--hold', '0'); btn.classList.remove('holding'); };
+  const label = () => { btn.querySelector('.hold-lbl').textContent = holdNeeded() ? labels.hold : labels.tap; btn.classList.toggle('hold', holdNeeded()); };
+  const begin = (e) => {
+    if (!holdNeeded() || start) return;
+    if (e) e.preventDefault();
+    start = performance.now(); btn.classList.add('holding');
+    const draw = () => { if (!start) return; btn.style.setProperty('--hold', String(Math.min(1, (performance.now() - start) / HOLD_MS))); raf = requestAnimationFrame(draw); };
+    draw();
+    t = setTimeout(() => { reset(); action(); }, HOLD_MS);
+  };
+  btn.addEventListener('pointerdown', (e) => { if (e.button === 0) begin(e); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(ev, () => { if (start) reset(); });
+  btn.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (holdNeeded()) begin(); else if (!e.repeat) action(); } });
+  btn.addEventListener('keyup', (e) => { if ((e.key === ' ' || e.key === 'Enter') && start) reset(); });
+  btn.addEventListener('click', (e) => { if (!holdNeeded() && e.detail !== 0) action(); });
+  btn.addEventListener('contextmenu', (e) => { if (start) e.preventDefault(); });
+  return { reset, label };
 }
-$('breakSkip').addEventListener('pointerdown', (e) => { if (e.button === 0) holdBegin(e); });
-for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('breakSkip').addEventListener(ev, () => { if (holdStart) holdReset(); });
-$('breakSkip').addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (holdNeeded()) holdBegin(); else if (!e.repeat) skipBreak(); } });
-$('breakSkip').addEventListener('keyup', (e) => { if ((e.key === ' ' || e.key === 'Enter') && holdStart) holdReset(); });
-$('breakSkip').addEventListener('click', (e) => { if (!holdNeeded() && e.detail !== 0) skipBreak(); });
-$('breakSkip').addEventListener('contextmenu', (e) => { if (holdStart) e.preventDefault(); });
+const breakHold = holdButton($('breakSkip'), skipBreak, { hold: 'Hold to skip the break (parent)', tap: 'Skip break (parent)' });
+const holdReset = breakHold.reset, holdLabel = breakHold.label;
+const restHold = holdButton($('tuParent'), openFromRest, { hold: 'Hold for parent settings', tap: 'Parent' });
 
 function play(v, plId = '', opts = {}) {
   stopEndSpeech();
